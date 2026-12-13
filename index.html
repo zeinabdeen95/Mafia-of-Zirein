@@ -498,7 +498,7 @@ const ROLES = {
 };
 
 const PHASE_LABEL = {
-  lobby: "بانتظار اكتمال اللاعبين واختيار الكروت",
+  lobby: "بانتظار اختيار الكروت وبدء القرعة",
   discussion: "نقاش",
   suspicion: "تشكيك",
   voting: "تصويت",
@@ -1004,70 +1004,85 @@ async function assignRoleToPlayer(targetUid, cardNum, role, wordData, dealId) {
 }
 
 async function startOrResetGame() {
-  if (!isCreator) return;
-  const targetCount = sanitizePlayerCount(meta.maxPlayers);
-  const joinedEntries = Object.entries(slots).filter(([, s]) => s && s.uid);
-  if (joinedEntries.length < targetCount) {
-    return toast(`بانتظار اكتمال العدد المطلوب (${joinedEntries.length}/${targetCount})`, "err");
-  }
+  if (!isCreator || !meta) return;
+  const btn = document.getElementById("btn-start-game");
+  if (btn) btn.disabled = true;
 
-  timeoutTriggered = false;
-  const dealId = Date.now();
-  const deckList = buildDeckForCount(targetCount);
-  const deckMap = {};
-  for (let i = 1; i <= targetCount; i++) {
-    deckMap[i] = deckList[i - 1];
-  }
+  try {
+    const joinedEntries = Object.entries(slots).filter(([, s]) => s && s.uid);
+    if (joinedEntries.length < 4) {
+      toast(`يلزم 4 لاعبين على الأقل لبدء القرعة (الموجود حالياً: ${joinedEntries.length})`, "err");
+      return;
+    }
 
-  const wordObj = shuffle(WORDS)[0];
-  await db.ref(`rooms/${roomCode}/deck`).set(deckMap);
+    timeoutTriggered = false;
+    turnAdvanceBusy = false;
+    const activeCount = joinedEntries.length;
+    const dealId = Date.now();
+    const deckList = buildDeckForCount(activeCount);
+    const deckMap = {};
+    joinedEntries.forEach(([cardKey], idx) => {
+      deckMap[cardKey] = deckList[idx];
+    });
 
-  const updates = {};
-  updates[`rooms/${roomCode}/playerSecrets`] = null;
-  for (const [c, s] of joinedEntries) {
-    const role = deckMap[c];
-    const isMaf = isMafiaRole(role);
-    updates[`rooms/${roomCode}/slots/${c}/alive`] = true;
-    updates[`rooms/${roomCode}/slots/${c}/handRaised`] = false;
-    updates[`rooms/${roomCode}/slots/${c}/revealedRole`] = null;
+    const wordObj = shuffle(WORDS)[0];
+    const updates = {};
+    updates[`rooms/${roomCode}/deck`] = deckMap;
+    updates[`rooms/${roomCode}/playerSecrets`] = null;
 
-    const mafiaPeers = Object.entries(deckMap)
-      .filter(([oc, orole]) => parseInt(oc, 10) !== parseInt(c, 10) && isMafiaRole(orole))
-      .map(([oc, orole]) => `${ROLES[orole]?.title || "مافيا"}: ${slots[oc]?.name || `لاعب #${oc}`} (#${oc})`);
+    for (const [c, s] of joinedEntries) {
+      const role = deckMap[c];
+      const isMaf = isMafiaRole(role);
+      updates[`rooms/${roomCode}/slots/${c}/alive`] = true;
+      updates[`rooms/${roomCode}/slots/${c}/handRaised`] = false;
+      updates[`rooms/${roomCode}/slots/${c}/revealedRole`] = null;
 
-    updates[`rooms/${roomCode}/playerSecrets/${s.uid}`] = {
-      dealId,
-      role,
-      card: parseInt(c, 10),
-      secret: isMaf ? wordObj.hint : wordObj.word,
-      isHint: isMaf,
-      partner: mafiaPeers.join(" | ")
+      const mafiaPeers = Object.entries(deckMap)
+        .filter(([oc, orole]) => oc !== c && isMafiaRole(orole))
+        .map(([oc, orole]) => `${ROLES[orole]?.title || "مافيا"}: ${slots[oc]?.name || `لاعب #${oc}`} (#${oc})`);
+
+      updates[`rooms/${roomCode}/playerSecrets/${s.uid}`] = {
+        dealId,
+        role,
+        card: parseInt(c, 10),
+        secret: isMaf ? wordObj.hint : wordObj.word,
+        isHint: isMaf,
+        partner: mafiaPeers.join(" | ")
+      };
+    }
+
+    const firstSpeaker = shuffle(joinedEntries)[0];
+    const speakSecs = meta.speakSecs || 25;
+
+    updates[`rooms/${roomCode}/meta/dealId`] = dealId;
+    updates[`rooms/${roomCode}/meta/wordData`] = wordObj;
+    updates[`rooms/${roomCode}/meta/cycle`] = 1;
+    updates[`rooms/${roomCode}/meta/phase`] = "discussion";
+    updates[`rooms/${roomCode}/meta/gameEndTime`] = Date.now() + (meta.gameMins || 12) * 60000;
+    updates[`rooms/${roomCode}/meta/votes`] = null;
+    updates[`rooms/${roomCode}/meta/candidates`] = null;
+    updates[`rooms/${roomCode}/meta/restrictFinalToCandidates`] = false;
+    updates[`rooms/${roomCode}/meta/defenseRound`] = 1;
+    updates[`rooms/${roomCode}/meta/nightState`] = null;
+    updates[`rooms/${roomCode}/meta/spokenInRound`] = { [firstSpeaker[0]]: true };
+    updates[`rooms/${roomCode}/meta/silencedCard`] = null;
+    updates[`rooms/${roomCode}/meta/activeSpeakerUid`] = firstSpeaker[1].uid;
+    updates[`rooms/${roomCode}/meta/speakerEndTime`] = Date.now() + speakSecs * 1000;
+    updates[`rooms/${roomCode}/meta/banner`] = {
+      id: dealId,
+      icon: "💬",
+      text: "نقاش — الدورة 1"
     };
+
+    await db.ref().update(updates);
+    await sysMsg(`🎲 تم توزيع الأدوار واختيار الكلمة عشوائياً! يبدأ الحديث الآن #${firstSpeaker[0]} (${firstSpeaker[1].name}).`);
+    toast("تم بدء القرعة وتوزيع الأدوار بنجاح", "ok");
+  } catch (e) {
+    console.error(e);
+    toast("تعذر بدء القرعة: " + String(e && e.message || e), "err", 6000);
+  } finally {
+    if (btn) btn.disabled = false;
   }
-
-  updates[`rooms/${roomCode}/meta/dealId`] = dealId;
-  updates[`rooms/${roomCode}/meta/wordData`] = wordObj;
-  updates[`rooms/${roomCode}/meta/cycle`] = 1;
-  updates[`rooms/${roomCode}/meta/phase`] = "discussion";
-  updates[`rooms/${roomCode}/meta/gameEndTime`] = Date.now() + (meta.gameMins || 12) * 60000;
-  updates[`rooms/${roomCode}/meta/votes`] = null;
-  updates[`rooms/${roomCode}/meta/candidates`] = null;
-  updates[`rooms/${roomCode}/meta/restrictFinalToCandidates`] = false;
-  updates[`rooms/${roomCode}/meta/defenseRound`] = 1;
-  updates[`rooms/${roomCode}/meta/nightState`] = null;
-  updates[`rooms/${roomCode}/meta/spokenInRound`] = {};
-  updates[`rooms/${roomCode}/meta/silencedCard`] = null;
-  updates[`rooms/${roomCode}/meta/activeSpeakerUid`] = null;
-  updates[`rooms/${roomCode}/meta/speakerEndTime`] = 0;
-  updates[`rooms/${roomCode}/meta/banner`] = {
-    id: dealId,
-    icon: "💬",
-    text: "نقاش — الدورة 1"
-  };
-
-  await db.ref().update(updates);
-  await sysMsg("🎲 تم توزيع الأدوار واختيار الكلمة السرية والتلميح عشوائياً! بدأت جولة النقاش.");
-  await advanceToNextRandomSpeaker("بدء جولة النقاش");
 }
 
 function getEligibleSpeakers() {
@@ -1407,7 +1422,7 @@ function renderAutoStatus() {
   if (!meta) return;
 
   const joinedCount = Object.values(slots).filter(s => s && s.uid).length;
-  if (st) st.textContent = `اللاعبون: ${joinedCount}/${meta.maxPlayers}`;
+  if (st) st.textContent = `اللاعبون: ${joinedCount}/${meta.maxPlayers} (الحد الأدنى 4)`;
 
   if (!box) return;
   if (meta.phase !== "night") {
