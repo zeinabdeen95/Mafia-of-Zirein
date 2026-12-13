@@ -506,7 +506,7 @@ const ROLES = {
   mafia:          { title: "مافيا", icon: "🎩", cls: "r-mafia", help: "تخفَّ بين الصالحين ولا تكشف جهلك بالكلمة." },
   sheikh:         { title: "شيخ الصالحين", icon: "✨", cls: "r-sheikh", help: "تستفهم كل ليلة عن لاعب واحد ليظهر لك هل هو مافيا أم صالح." },
   medic:          { title: "المسعف", icon: "✚", cls: "r-medic", help: "تحمي لاعباً كل ليلة؛ إذا اخترت نفس هدف القناص تفشل محاولة الاغتيال." },
-  youth:          { title: "فتى الصالحين", icon: "🌱", cls: "r-youth", help: "إذا اغتلت ليلاً تختار لاعباً يخرج معك فوراً وتُكشف ورقته." },
+  youth:          { title: "فتى الصالحين", icon: "🌱", cls: "r-youth", help: "إذا خرجت من اللعبة (اغتيالاً أو بالتصويت) تختار لاعباً يخرج معك فوراً وتُكشف ورقته." },
   citizen:        { title: "مواطن صالح", icon: "🏠", cls: "r-citizen", help: "أنت من الصالحين وتعرف الكلمة؛ ناقش بذكاء دون كشفها للمافيا." }
 };
 
@@ -1153,6 +1153,7 @@ async function startDiscussion(cyc, silenced) {
     nightState: null,
     nightRoles: null,
     revengeUid: null,
+    revengeFrom: null,
     youthRevengePick: null,
     pendingSilence: null
   });
@@ -1207,10 +1208,37 @@ async function finishFinalVote() {
   }
   const names = top.map(x => slots[x]?.name || `#${x}`).join(" و ");
   await announce("💀", top.length > 1 ? `تعادل! خرج ${names}` : `خرج ${names}`);
+
+  // هل بين الخارجين فتى الصالحين؟ (نلتقط معرّفه قبل الإقصاء)
+  let youthUid = null;
+  for (const x of top) {
+    if (publicDeck?.[x] === "youth" && slots[x]?.uid) youthUid = slots[x].uid;
+  }
+
   for (const x of top) {
     await killCard(x, top.length > 1 ? "تعادل في التصويت النهائي" : "خرج بالتصويت");
   }
+
+  // فحص الفائز فوراً: إذا انطبقت القاعدة يُعلن الفوز دون انتظار اختيار فتى الصالحين
   if (await checkWinner()) return;
+
+  // فتى الصالحين خرج بالتصويت: يختار لاعباً يخرج معه (إن بقي لاعبون أحياء)
+  const stillAlive = aliveCards().filter(c => !top.includes(c));
+  if (youthUid && stillAlive.length > 0) {
+    await sysMsg("🌱 فتى الصالحين خرج بالتصويت! يختار الآن لاعباً ليخرج معه وتُكشف ورقته.");
+    await startTimedPhase("revenge", "🌱", "قرار فتى الصالحين", REVENGE_SECS, {
+      revengeUid: youthUid,
+      revengeId: Date.now(),
+      revengeFrom: "vote",
+      youthRevengePick: null,
+      pendingSilence: null,
+      votes: null,
+      candidates: null,
+      restrictFinalToCandidates: false
+    });
+    return;
+  }
+
   await startNight();
 }
 
@@ -1259,25 +1287,29 @@ async function finishNight() {
   await announce("🗡️", "نجحت محاولة الاغتيال", victim ? `تم إقصاء ${victim.name}` : "");
   await killCard(target, "أُقصي على يد القناص ليلاً");
 
-  if (role === "youth" && victim && victim.uid) {
+  // فحص الفائز فوراً: إذا انطبقت القاعدة يُعلن الفوز دون انتظار اختيار فتى الصالحين
+  if (await checkWinner()) return;
+
+  if (role === "youth" && victim && victim.uid && aliveCards().filter(c => c !== target).length > 0) {
     await sysMsg("🌱 فتى الصالحين أُغتيل! يختار الآن لاعباً ليخرج معه وتُكشف ورقته.");
     await startTimedPhase("revenge", "🌱", "قرار فتى الصالحين", REVENGE_SECS, {
       revengeUid: victim.uid,
       revengeId: Date.now(),
+      revengeFrom: "night",
       youthRevengePick: null,
       pendingSilence: silenced || null
     });
     return;
   }
 
-  if (await checkWinner()) return;
   await nextCycle(silenced);
 }
 
 async function resolveRevenge() {
+  const from = meta.revengeFrom || "night";
   const silenced = meta.pendingSilence ? parseInt(meta.pendingSilence, 10) : null;
   const pick = meta.youthRevengePick ? parseInt(meta.youthRevengePick, 10) : null;
-  await metaUpdate({ youthRevengePick: null, revengeUid: null });
+  await metaUpdate({ youthRevengePick: null, revengeUid: null, revengeFrom: null });
 
   if (pick && slots[pick] && slots[pick].alive) {
     await announce("🌱", "فتى الصالحين يأخذ معه لاعباً", `خرج ${slots[pick].name}`);
@@ -1287,7 +1319,10 @@ async function resolveRevenge() {
   }
 
   if (await checkWinner()) return;
-  await nextCycle(silenced);
+
+  // خرج بالتصويت ← الليل التالي، خرج بالاغتيال ← دورة نقاش جديدة
+  if (from === "vote") await startNight();
+  else await nextCycle(silenced);
 }
 
 async function nextCycle(silenced) {
@@ -1454,6 +1489,7 @@ async function startOrResetGame() {
     updates[`rooms/${roomCode}/meta/turnQueue`] = queue;
     updates[`rooms/${roomCode}/meta/turnIdx`] = -1;
     updates[`rooms/${roomCode}/meta/revengeUid`] = null;
+    updates[`rooms/${roomCode}/meta/revengeFrom`] = null;
     updates[`rooms/${roomCode}/meta/youthRevengePick`] = null;
     updates[`rooms/${roomCode}/meta/pendingSilence`] = null;
     updates[`rooms/${roomCode}/meta/lastActive`] = firebase.database.ServerValue.TIMESTAMP;
