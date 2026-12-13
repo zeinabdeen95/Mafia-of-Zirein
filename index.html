@@ -1028,7 +1028,7 @@ async function startOrResetGame() {
     const wordObj = shuffle(WORDS)[0];
     const updates = {};
     updates[`rooms/${roomCode}/deck`] = deckMap;
-    updates[`rooms/${roomCode}/playerSecrets`] = null;
+    // تم حذف سطر مسح playerSecrets (مسار أب) لأنه يتعارض مع كتابة المسارات الأبناء في نفس update()
 
     for (const [c, s] of joinedEntries) {
       const role = deckMap[c];
