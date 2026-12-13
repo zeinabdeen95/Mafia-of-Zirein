@@ -511,7 +511,7 @@ const PHASE_LABEL = {
 let uid = null;
 let myName = "";
 let roomCode = null;
-let isCreator = false;
+let isHost = false;
 let meta = null;
 let slots = {};
 let publicDeck = null;
@@ -643,8 +643,8 @@ async function createRoom() {
 
     const code = genCode();
     await withTimeout(db.ref(`rooms/${code}/meta`).set({
-      creatorUid: uid,
-      creatorName: name,
+      hostUid: uid,
+      hostName: name,
       maxPlayers,
       gameMins,
       speakSecs,
@@ -666,7 +666,7 @@ async function createRoom() {
 
     roomCode = code;
     myName = name;
-    isCreator = true;
+    isHost = true;
     enterRoom();
   } catch (e) {
     console.error(e);
@@ -695,7 +695,7 @@ async function joinRoom() {
 
     roomCode = code;
     myName = name;
-    isCreator = (snap.val().creatorUid === uid);
+    isHost = (snap.val().hostUid === uid);
     enterRoom();
   } catch (e) {
     console.error(e);
@@ -709,8 +709,8 @@ function enterRoom() {
   document.getElementById("view-room").classList.remove("hidden");
   document.getElementById("my-name-txt").textContent = myName;
   document.getElementById("room-code-txt").textContent = roomCode;
-  document.getElementById("my-role-txt").textContent = isCreator ? "👑 منشئ الغرفة" : "🎭 لاعب";
-  document.getElementById("room-controls").classList.toggle("hidden", !isCreator);
+  document.getElementById("my-role-txt").textContent = isHost ? "👑 مضيف الغرفة" : "🎭 لاعب";
+  document.getElementById("room-controls").classList.toggle("hidden", !isHost);
   document.getElementById("player-bar").classList.remove("hidden");
 
   db.ref(`rooms/${roomCode}/meta`).on("value", s => {
@@ -726,16 +726,16 @@ function enterRoom() {
     renderAutoStatus();
   });
 
-  db.ref(`rooms/${roomCode}/deck`).on("value", s => {
+  db.ref(`rooms/${roomCode}/secrets/_deck`).on("value", s => {
     publicDeck = s.val() || null;
     renderGrid();
   });
 
   db.ref(`rooms/${roomCode}/chat`).limitToLast(60).on("child_added", s => addChat(s.val()));
 
-  db.ref(`rooms/${roomCode}/playerSecrets/${uid}`).on("value", s => {
+  db.ref(`rooms/${roomCode}/secrets/${uid}`).on("value", s => {
     const d = s.val();
-    if (!d) {
+    if (!d || !d.role) {
       mySecret = null;
       return;
     }
@@ -803,7 +803,7 @@ function onMetaChange() {
     openYouthRevenge();
   }
 
-  if (isCreator && meta.youthRevengePick && !revengeBusy) {
+  if (isHost && meta.youthRevengePick && !revengeBusy) {
     handleYouthRevenge();
   }
 
@@ -821,7 +821,7 @@ function onMetaChange() {
       gTxt.textContent = `${gm}:${gs}`;
       gBox.classList.toggle("low", remGame > 0 && remGame <= 30);
 
-      if (remGame === 0 && isCreator && !timeoutTriggered) {
+      if (remGame === 0 && isHost && !timeoutTriggered) {
         timeoutTriggered = true;
         handleGameTimeExpired();
       }
@@ -844,7 +844,7 @@ function onMetaChange() {
     } else {
       spBanner.classList.add("hidden");
       btnEndTurn.classList.add("hidden");
-      if (meta.activeSpeakerUid && now >= (meta.speakerEndTime || 0) && isCreator && !turnAdvanceBusy) {
+      if (meta.activeSpeakerUid && now >= (meta.speakerEndTime || 0) && isHost && !turnAdvanceBusy) {
         advanceToNextRandomSpeaker("انتهى الوقت المخصص للحديث");
       }
     }
@@ -865,7 +865,7 @@ function updateSpeakerBadgesInCards(now) {
 }
 
 async function handleGameTimeExpired() {
-  if (!isCreator || meta.phase === "game_over") return;
+  if (!isHost || meta.phase === "game_over") return;
   await db.ref(`rooms/${roomCode}/meta`).update({
     phase: "game_over",
     activeSpeakerUid: null,
@@ -965,46 +965,11 @@ async function pickCard(num) {
   });
 
   if (!res.committed) return toast("الكرت محجوز بالفعل", "err");
-
   toast(`اخترت الكرت #${num}`, "ok");
-
-  if (publicDeck && publicDeck[num] && meta?.wordData) {
-    await assignRoleToPlayer(uid, num, publicDeck[num], meta.wordData, meta.dealId || 1);
-  }
-}
-
-async function assignRoleToPlayer(targetUid, cardNum, role, wordData, dealId) {
-  const mafiaList = [];
-  if (publicDeck) {
-    for (const [c, r] of Object.entries(publicDeck)) {
-      if (isMafiaRole(r)) {
-        mafiaList.push({
-          card: parseInt(c, 10),
-          roleTitle: ROLES[r]?.title || "مافيا",
-          name: slots[c]?.name || `لاعب #${c}`
-        });
-      }
-    }
-  }
-  const isMaf = isMafiaRole(role);
-  let partner = "";
-  if (isMaf) {
-    const others = mafiaList.filter(x => x.card !== parseInt(cardNum, 10));
-    partner = others.map(p => `${p.roleTitle}: ${p.name} (#${p.card})`).join(" | ");
-  }
-
-  await db.ref(`rooms/${roomCode}/playerSecrets/${targetUid}`).update({
-    dealId,
-    role,
-    card: parseInt(cardNum, 10),
-    secret: isMaf ? wordData.hint : wordData.word,
-    isHint: isMaf,
-    partner
-  });
 }
 
 async function startOrResetGame() {
-  if (!isCreator || !meta) return;
+  if (!isHost || !meta) return;
   const btn = document.getElementById("btn-start-game");
   if (btn) btn.disabled = true;
 
@@ -1026,9 +991,15 @@ async function startOrResetGame() {
     });
 
     const wordObj = shuffle(WORDS)[0];
+    const firstSpeaker = shuffle(joinedEntries)[0];
+    const speakSecs = meta.speakSecs || 25;
+
     const updates = {};
-    updates[`rooms/${roomCode}/deck`] = deckMap;
-    // تم حذف سطر مسح playerSecrets (مسار أب) لأنه يتعارض مع كتابة المسارات الأبناء في نفس update()
+    updates[`rooms/${roomCode}/secrets`] = {
+      _deck: deckMap,
+      _word: wordObj,
+      _dealId: dealId
+    };
 
     for (const [c, s] of joinedEntries) {
       const role = deckMap[c];
@@ -1041,7 +1012,7 @@ async function startOrResetGame() {
         .filter(([oc, orole]) => oc !== c && isMafiaRole(orole))
         .map(([oc, orole]) => `${ROLES[orole]?.title || "مافيا"}: ${slots[oc]?.name || `لاعب #${oc}`} (#${oc})`);
 
-      updates[`rooms/${roomCode}/playerSecrets/${s.uid}`] = {
+      updates[`rooms/${roomCode}/secrets/${s.uid}`] = {
         dealId,
         role,
         card: parseInt(c, 10),
@@ -1051,11 +1022,7 @@ async function startOrResetGame() {
       };
     }
 
-    const firstSpeaker = shuffle(joinedEntries)[0];
-    const speakSecs = meta.speakSecs || 25;
-
     updates[`rooms/${roomCode}/meta/dealId`] = dealId;
-    updates[`rooms/${roomCode}/meta/wordData`] = wordObj;
     updates[`rooms/${roomCode}/meta/cycle`] = 1;
     updates[`rooms/${roomCode}/meta/phase`] = "discussion";
     updates[`rooms/${roomCode}/meta/gameEndTime`] = Date.now() + (meta.gameMins || 12) * 60000;
@@ -1100,7 +1067,7 @@ function getEligibleSpeakers() {
 }
 
 async function advanceToNextRandomSpeaker(reasonText = "") {
-  if (!isCreator || !meta || turnAdvanceBusy) return;
+  if (!isHost || !meta || turnAdvanceBusy) return;
   if (meta.phase !== "discussion" && meta.phase !== "suspicion" && meta.phase !== "defense") return;
 
   turnAdvanceBusy = true;
@@ -1143,7 +1110,7 @@ async function endMyTurn() {
     speakerEndTime: 0
   });
   await sysMsg(`⏭️ أنهى ${myName} (#${myCard}) دوره.`);
-  if (isCreator) {
+  if (isHost) {
     await advanceToNextRandomSpeaker("إنهاء الدور");
   }
 }
@@ -1188,7 +1155,7 @@ async function beginFinalVoting() {
 }
 
 async function advanceRoundStep() {
-  if (!isCreator || !meta || phaseAdvanceBusy) return;
+  if (!isHost || !meta || phaseAdvanceBusy) return;
   phaseAdvanceBusy = true;
   try {
     if (meta.phase === "lobby") {
@@ -1503,7 +1470,7 @@ function openYouthRevenge() {
 }
 
 async function handleYouthRevenge() {
-  if (!isCreator || !meta?.youthRevengePick || revengeBusy) return;
+  if (!isHost || !meta?.youthRevengePick || revengeBusy) return;
   revengeBusy = true;
   try {
     const c = meta.youthRevengePick;
