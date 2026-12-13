@@ -534,6 +534,7 @@ const BANNER_MS = 2600;      // مدة اللافتة قبل بدء كل مرح�
 const ROLE_READ_MS = 6000;   // مهلة قراءة بطاقات الأدوار قبل أول متحدث
 const NIGHT_SECS = 45;       // مدة الليل
 const REVENGE_SECS = 30;     // مهلة اختيار فتى الصالحين
+const HEARTBEAT_MS = 300000; // نبضة نشاط المضيف كل 5 دقائق
 const ABORT = { aborted: true };
 
 let uid = null;
@@ -555,6 +556,7 @@ let lastRevengePromptId = null;
 let revengeModalOpen = false;
 let bannerHideTimeout = null;
 let kickedHandled = false;
+let lastBeat = 0;
 
 // محرك الجولات (يعمل عند المضيف فقط)
 let flowBusy = false;
@@ -688,6 +690,8 @@ async function createRoom() {
       gameMins,
       speakSecs,
       voteSecs,
+      createdAt: firebase.database.ServerValue.TIMESTAMP,
+      lastActive: firebase.database.ServerValue.TIMESTAMP,
       cycle: 1,
       phase: "lobby",
       gameEndTime: 0,
@@ -733,8 +737,7 @@ async function joinRoom() {
       return toast("الغرفة غير موجودة", "err");
     }
 
-    const kickSnap = await withTimeout(db.ref(`rooms/${code}/kicked/${uid}`).once("value"), 10000, "db");
-    if (kickSnap.val()) {
+    if (snap.val().kicked && snap.val().kicked[uid]) {
       btn.disabled = false;
       return toast("تم طردك من هذه الغرفة ولا يمكنك العودة إليها", "err", 5000);
     }
@@ -772,11 +775,14 @@ function enterRoom() {
     renderAutoStatus();
   });
 
-  db.ref(`rooms/${roomCode}/secrets/_deck`).on("value", s => {
-    publicDeck = s.val() || null;
-    renderGrid();
-    renderAutoStatus();
-  });
+  // توزيع الأدوار الكامل يقرؤه المضيف فقط (حسب قواعد Firebase)
+  if (isHost) {
+    db.ref(`rooms/${roomCode}/secrets/_deck`).on("value", s => {
+      publicDeck = s.val() || null;
+      renderGrid();
+      renderAutoStatus();
+    });
+  }
 
   db.ref(`rooms/${roomCode}/chat`).limitToLast(60).on("child_added", s => addChat(s.val()));
 
@@ -790,14 +796,6 @@ function enterRoom() {
     mySecret = d;
     if (isNewDeal) showRoleModal();
     updateNightBtn();
-  });
-
-  db.ref(`rooms/${roomCode}/kicked/${uid}`).on("value", s => {
-    if (s.val() && !kickedHandled) {
-      kickedHandled = true;
-      toast("🚫 تم طردك من الغرفة", "err", 6000);
-      setTimeout(() => location.reload(), 2500);
-    }
   });
 }
 
@@ -840,6 +838,13 @@ function showBanner(icon, text, sub) {
 
 function onMetaChange() {
   if (!meta) return;
+
+  if (meta.kicked && meta.kicked[uid] && !kickedHandled) {
+    kickedHandled = true;
+    toast("🚫 تم طردك من الغرفة", "err", 6000);
+    setTimeout(() => location.reload(), 2500);
+    return;
+  }
 
   const isNight = meta.phase === "night";
   document.body.classList.toggle("night-mode", isNight);
@@ -962,7 +967,10 @@ async function wait(ms) {
 }
 
 function metaUpdate(obj) {
-  return db.ref(`rooms/${roomCode}/meta`).update(obj);
+  return db.ref(`rooms/${roomCode}/meta`).update({
+    ...obj,
+    lastActive: firebase.database.ServerValue.TIMESTAMP
+  });
 }
 
 async function runFlow(fn) {
@@ -1013,7 +1021,17 @@ function nightComplete() {
 }
 
 async function hostTick(now) {
-  if (!isHost || !meta || flowBusy) return;
+  if (!isHost || !meta) return;
+
+  // نبضة نشاط: تدل على أن المضيف ما زال متصلاً (تُستخدم للحذف التلقائي للغرف المهجورة)
+  if (now - lastBeat > HEARTBEAT_MS) {
+    lastBeat = now;
+    db.ref(`rooms/${roomCode}/meta/lastActive`)
+      .set(firebase.database.ServerValue.TIMESTAMP)
+      .catch(() => {});
+  }
+
+  if (flowBusy) return;
   if (now - lastFlowErrorAt < 3000) return;
   const p = meta.phase;
 
@@ -1133,6 +1151,7 @@ async function startDiscussion(cyc, silenced) {
     candidates: null,
     restrictFinalToCandidates: false,
     nightState: null,
+    nightRoles: null,
     revengeUid: null,
     youthRevengePick: null,
     pendingSilence: null
@@ -1196,13 +1215,21 @@ async function finishFinalVote() {
 }
 
 async function startNight() {
+  // الأدوار الليلية الحيّة (دون كشف أصحابها) لتظهر في لوحة حالة الليل للجميع
+  const present = {};
+  for (const [c, r] of Object.entries(publicDeck || {})) {
+    if (slots[c]?.alive && ["mafia_sniper", "mafia_silencer", "medic", "sheikh"].includes(r)) {
+      present[r] = true;
+    }
+  }
   await sysMsg("🌙 حلّ الليل... المافيا والمسعف وشيخ الصالحين ينفذون اختياراتهم.");
   await startTimedPhase("night", "🌙", "الليل", NIGHT_SECS, {
     votes: null,
     candidates: null,
     restrictFinalToCandidates: false,
     silencedCard: null,
-    nightState: null
+    nightState: null,
+    nightRoles: present
   });
 }
 
@@ -1399,6 +1426,13 @@ async function startOrResetGame() {
         isHint: isMaf,
         partner: mafiaPeers.join(" | ")
       };
+
+      // الشيخ يحمل في ورقته الخاصة قائمة المافيا ليحسب نتيجة استفهامه محلياً
+      if (role === "sheikh") {
+        secretsObj[s.uid].mafiaCards = Object.fromEntries(
+          Object.entries(deckMap).filter(([, r]) => isMafiaRole(r)).map(([k]) => [k, true])
+        );
+      }
     }
 
     updates[`rooms/${roomCode}/secrets`] = secretsObj;
@@ -1411,6 +1445,7 @@ async function startOrResetGame() {
     updates[`rooms/${roomCode}/meta/candidates`] = null;
     updates[`rooms/${roomCode}/meta/restrictFinalToCandidates`] = false;
     updates[`rooms/${roomCode}/meta/nightState`] = null;
+    updates[`rooms/${roomCode}/meta/nightRoles`] = null;
     updates[`rooms/${roomCode}/meta/spokenInRound`] = null;
     updates[`rooms/${roomCode}/meta/silencedCard`] = null;
     updates[`rooms/${roomCode}/meta/activeSpeakerUid`] = null;
@@ -1421,6 +1456,7 @@ async function startOrResetGame() {
     updates[`rooms/${roomCode}/meta/revengeUid`] = null;
     updates[`rooms/${roomCode}/meta/youthRevengePick`] = null;
     updates[`rooms/${roomCode}/meta/pendingSilence`] = null;
+    updates[`rooms/${roomCode}/meta/lastActive`] = firebase.database.ServerValue.TIMESTAMP;
     updates[`rooms/${roomCode}/meta/banner`] = {
       id: dealId,
       icon: "💬",
@@ -1499,7 +1535,7 @@ async function doKick(num) {
   const inGame = meta.phase !== "lobby" && meta.phase !== "game_over";
 
   try {
-    await db.ref(`rooms/${roomCode}/kicked/${kUid}`).set(true);
+    await db.ref(`rooms/${roomCode}/meta/kicked/${kUid}`).set(true);
     await db.ref(`rooms/${roomCode}/meta/votes/${kUid}`).remove();
 
     if (!inGame) {
@@ -1630,9 +1666,14 @@ async function pickCard(num) {
 
 async function endMyTurn() {
   if (!meta || meta.activeSpeakerUid !== uid) return;
-  // نجعل الوقت منتهياً فيقوم المضيف بنقل الدور تلقائياً
-  await metaUpdate({ speakerEndTime: 1 });
-  await sysMsg(`⏭️ أنهى ${myName} (#${myCard}) دوره.`);
+  // الرسالة أولاً (لأنك ما زلت المتحدث الحالي)، ثم نجعل الوقت منتهياً فينقل المضيف الدور
+  try { await sysMsg(`⏭️ أنهى ${myName} (#${myCard}) دوره.`); } catch (e) {}
+  try {
+    await db.ref(`rooms/${roomCode}/meta/speakerEndTime`).set(1);
+  } catch (e) {
+    console.error(e);
+    toast("تعذر إنهاء الدور", "err");
+  }
 }
 
 async function onCardClick(num, slot) {
@@ -1740,8 +1781,8 @@ function openNightModal() {
     fillTargets(list, false, async c => {
       const res = await db.ref(`rooms/${roomCode}/meta/nightState/sheikhDone`).transaction(curr => curr ? undefined : true);
       if (!res.committed) return closeModal("action-modal");
-      const role = publicDeck?.[c] || "citizen";
-      const verdict = isMafiaRole(role) ? "مافيا 🎩" : "صالح 🛡️";
+      // النتيجة تُحسب محلياً من ورقة الشيخ الخاصة ولا تُرسل لأحد
+      const verdict = (mySecret.mafiaCards && mySecret.mafiaCards[c]) ? "مافيا 🎩" : "صالح 🛡️";
       document.getElementById("act-title").textContent = "✨ نتيجة الاستفهام";
       document.getElementById("act-sub").textContent = `#${c} (${slots[c]?.name || ""}): ${verdict}`;
       list.innerHTML = "";
@@ -1781,7 +1822,7 @@ function renderAutoStatus() {
   box.classList.remove("hidden");
 
   const ns = meta.nightState || {};
-  const deck = publicDeck || {};
+  const roles = meta.nightRoles || {};
   const defs = [
     ["mafia_sniper", "🎯 القناص", "sniperTarget"],
     ["mafia_silencer", "🤐 ملك الصمت", "silencerTarget"],
@@ -1789,7 +1830,7 @@ function renderAutoStatus() {
     ["sheikh", "✨ الشيخ", "sheikhDone"]
   ];
   const lines = defs
-    .filter(([role]) => Object.entries(deck).some(([c, r]) => r === role && slots[c]?.alive))
+    .filter(([role]) => roles[role])
     .map(([, label, key]) => `<div>${label}: <b>${ns[key] ? "✅ نفّذ" : "⏳ بانتظار التنفيذ"}</b></div>`);
 
   box.innerHTML = `<div class="font-kufi" style="color:var(--gold-light);">🌙 حالة الليل</div>` + lines.join("");
