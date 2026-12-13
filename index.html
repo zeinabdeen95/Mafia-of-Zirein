@@ -994,12 +994,14 @@ async function startOrResetGame() {
     const firstSpeaker = shuffle(joinedEntries)[0];
     const speakSecs = meta.speakSecs || 25;
 
-    const updates = {};
-    updates[`rooms/${roomCode}/secrets`] = {
+    // كائن واحد يحوي كل الأسرار: لا نكتب مساراً أباً ومساراً ابناً معاً
+    const secretsObj = {
       _deck: deckMap,
       _word: wordObj,
       _dealId: dealId
     };
+
+    const updates = {};
 
     for (const [c, s] of joinedEntries) {
       const role = deckMap[c];
@@ -1012,7 +1014,7 @@ async function startOrResetGame() {
         .filter(([oc, orole]) => oc !== c && isMafiaRole(orole))
         .map(([oc, orole]) => `${ROLES[orole]?.title || "مافيا"}: ${slots[oc]?.name || `لاعب #${oc}`} (#${oc})`);
 
-      updates[`rooms/${roomCode}/secrets/${s.uid}`] = {
+      secretsObj[s.uid] = {
         dealId,
         role,
         card: parseInt(c, 10),
@@ -1021,6 +1023,8 @@ async function startOrResetGame() {
         partner: mafiaPeers.join(" | ")
       };
     }
+
+    updates[`rooms/${roomCode}/secrets`] = secretsObj;
 
     updates[`rooms/${roomCode}/meta/dealId`] = dealId;
     updates[`rooms/${roomCode}/meta/cycle`] = 1;
