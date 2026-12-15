@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<link rel="manifest" href="manifest.json">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MAFIA of ZIREAN</title>
+  <link rel="manifest" href="manifest.json">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -243,6 +243,9 @@
     .sum-table td.nm { text-align: right; font-weight: 700; }
     .sum-table .ok { color: #34d399; font-weight: 900; }
     .sum-table .no { color: #f87171; font-weight: 900; }
+    .pts-pos { color: #34d399; font-weight: 900; }
+    .pts-neg { color: #f87171; font-weight: 900; }
+    .pts-zero { color: var(--muted); font-weight: 800; }
 
     #room-menu-toggle { display: none; }
     .code-pill { font-size: 1rem; line-height: 1.5; }
@@ -337,6 +340,32 @@
       ✓ نعم · ✗ لا — 🗳️ خرج بالتصويت · 🗡️ اغتيل · ✚ اختاره المسعف · ✨ استعلم عنه الشيخ · 🌱 أخرجه فتى الصالحين
     </div>
     <button type="button" class="btn btn-gold mt-8" onclick="closeModal('summary-modal')">إغلاق</button>
+  </div>
+</div>
+
+<div id="scoreboard-modal" class="modal">
+  <div class="card-box" style="width:100%; max-width:460px; border:2px solid var(--gold); margin:0; max-height:92vh; overflow-y:auto;">
+    <h3 class="font-kufi" style="color:var(--gold-light); text-align:center; font-size:1.3rem;">🏆 الجدول النقطي التراكمي</h3>
+    <p style="font-size:0.76rem; color:var(--muted); text-align:center; margin-top:4px;">
+      النقاط فردية حسب الأداء باستثناء الفوز (+5) والخسارة (0)
+    </p>
+    <div class="sum-scroll">
+      <table class="sum-table">
+        <thead>
+          <tr>
+            <th>الترتيب</th>
+            <th>اللاعب</th>
+            <th>الجيم الحالي</th>
+            <th>الإجمالي</th>
+            <th>جولات</th>
+            <th>فوز</th>
+          </tr>
+        </thead>
+        <tbody id="score-body"></tbody>
+      </table>
+    </div>
+    <button id="btn-reset-scores" type="button" class="btn btn-red btn-sm mt-8 hidden" style="width:100%;" onclick="resetScores()">♻️ تصفير النقاط التراكمية</button>
+    <button type="button" class="btn btn-gold mt-8" onclick="closeModal('scoreboard-modal')">إغلاق</button>
   </div>
 </div>
 
@@ -459,6 +488,7 @@
 
     <div id="player-bar" class="row hidden" style="margin-bottom:10px;">
       <button type="button" class="btn btn-gold btn-sm" style="flex:1;" onclick="showRoleModal()">👁️ عرض دوري</button>
+      <button type="button" id="btn-scores" class="btn btn-outline btn-sm" style="flex:1;" onclick="showScoreboard()">🏆 النقاط</button>
       <button type="button" id="btn-night" class="btn btn-red btn-sm hidden" style="flex:1;" onclick="openNightModal()">🌙 إجراء الليل</button>
       <button type="button" id="btn-summary" class="btn btn-outline btn-sm hidden" style="flex:1;" onclick="showSummary()">📊 ملخص الجيم</button>
     </div>
@@ -565,15 +595,28 @@ const TIMED_LABEL = {
   revenge: "🌱 اختيار فتى الصالحين"
 };
 
-// ثوابت التوقيت
+// ثوابت التوقيت والنقاط
 const BANNER_MS = 2600;       // مدة اللافتة قبل بدء كل مرحلة
 const ROLE_READ_MS = 6000;    // مهلة قراءة بطاقات الأدوار قبل أول متحدث
 const NIGHT_SECS = 45;        // مدة الليل
 const REVENGE_SECS = 30;      // مهلة اختيار فتى الصالحين
 const SPEAK_GRACE_MS = 1500;  // مهلة بعد انتهاء دور المتحدث ليُرسَل ما كتبه تلقائياً
 const HEARTBEAT_MS = 300000;  // نبضة نشاط المضيف كل 5 دقائق
+
+const PTS_WIN = 5;
+const PTS_LOSS = 0;
+const PTS_SNIPER_KILL = 5;
+const PTS_MEDIC_SAVE = 5;
+const PTS_YOUTH_MAFIA = 5;
+const PTS_YOUTH_GOOD = -3;
+const PTS_SHEIKH_MAFIA = 3;
+const PTS_SILENCER_GOOD = 2;
+const PTS_DECISIVE_MAFIA = 2;
+const PTS_DECISIVE_GOOD = -1;
+
 const SPEAK_PHASES = ["discussion", "suspicion", "defense", "tiebreak"];
 const VOTE_PHASES = ["voting", "final_voting", "guillotine"];
+const DECISIVE_VOTE_PHASES = ["final_voting", "guillotine"];
 const ABORT = { aborted: true };
 
 let uid = null;
@@ -690,7 +733,6 @@ function sanitizePlayerCount(rawValue) {
    عدد المافيا وتوزيع الأدوار
    ============================================================ */
 
-// أقل من 5 لاعبين: مافيا واحد (قناص) إلزامي
 function maxMafiaFor(n) { return n < 5 ? 1 : Math.floor((n - 1) / 2); }
 function recommendedMafia(n) { return n < 5 ? 1 : Math.max(1, Math.floor(n / 3)); }
 
@@ -795,6 +837,162 @@ function pickWord() {
 }
 
 /* ============================================================
+   النظام النقطي الفردي + نقاط الفوز والخسارة + الجدول التراكمي
+   ============================================================ */
+
+function formatDelta(pts) {
+  if (pts > 0) return `+${pts}`;
+  return `${pts}`;
+}
+
+async function applyIndividualPoints(cardNum, delta, reasonText) {
+  if (!isHost || !cardNum || !delta) return;
+  const slot = slots[cardNum];
+  if (!slot || !slot.uid) return;
+  const targetUid = slot.uid;
+  const pName = slot.name || `لاعب #${cardNum}`;
+
+  const sbRef = db.ref(`rooms/${roomCode}/meta/scoreboard/${targetUid}`);
+  const snap = await sbRef.once("value");
+  const cur = snap.val() || {
+    uid: targetUid,
+    name: pName,
+    card: parseInt(cardNum, 10),
+    totalPoints: 0,
+    roundPoints: 0,
+    gamesPlayed: 0,
+    wins: 0
+  };
+
+  const nextTotal = (cur.totalPoints || 0) + delta;
+  const nextRound = (cur.roundPoints || 0) + delta;
+
+  await sbRef.update({
+    name: pName,
+    card: parseInt(cardNum, 10),
+    totalPoints: nextTotal,
+    roundPoints: nextRound
+  });
+
+  await sysMsg(`⭐ ${pName} (#${cardNum}): ${formatDelta(delta)} نقطة (${reasonText}) — الإجمالي: ${nextTotal}`);
+}
+
+async function finalizeGameScoreboard(winnerTeam) {
+  if (!isHost) return;
+  const deck = publicDeck || {};
+  let kickedMap = {};
+  try {
+    const kSnap = await db.ref(`rooms/${roomCode}/meta/kicked`).once("value");
+    kickedMap = kSnap.val() || {};
+  } catch (e) {
+    console.error(e);
+  }
+
+  const winMsgs = [];
+  for (const [cardKey, s] of Object.entries(slots || {})) {
+    if (!s || !s.uid) continue;
+    const c = parseInt(cardKey, 10);
+    const role = (meta?.summary?.rows?.find(r => r.card === c)?.role) || deck[cardKey] || "citizen";
+    const isMafia = isMafiaRole(role);
+    const wonTeam = (winnerTeam === "mafia" && isMafia) || (winnerTeam === "good" && !isMafia);
+    const wasKicked = !!(kickedMap && kickedMap[s.uid]);
+
+    const sbRef = db.ref(`rooms/${roomCode}/meta/scoreboard/${s.uid}`);
+    const snap = await sbRef.once("value");
+    const cur = snap.val() || {
+      uid: s.uid,
+      name: s.name || `لاعب #${c}`,
+      card: c,
+      totalPoints: 0,
+      roundPoints: 0,
+      gamesPlayed: 0,
+      wins: 0
+    };
+
+    const teamDelta = (wonTeam && !wasKicked) ? PTS_WIN : PTS_LOSS;
+    const nextTotal = (cur.totalPoints || 0) + teamDelta;
+    const nextRound = (cur.roundPoints || 0) + teamDelta;
+
+    await sbRef.update({
+      name: s.name || cur.name,
+      card: c,
+      totalPoints: nextTotal,
+      roundPoints: nextRound,
+      gamesPlayed: (cur.gamesPlayed || 0) + 1,
+      wins: (cur.wins || 0) + (wonTeam && !wasKicked ? 1 : 0)
+    });
+
+    if (wonTeam && !wasKicked) {
+      winMsgs.push(`${s.name} (#${c}) +${PTS_WIN}`);
+    } else if (wonTeam && wasKicked) {
+      winMsgs.push(`${s.name} (#${c}) 0 (مطرود)`);
+    }
+  }
+
+  if (winMsgs.length > 0) {
+    await sysMsg(`🏅 نقاط الفوز والخسارة: ${winMsgs.join(" | ")} (الخاسر: 0)`);
+  }
+}
+
+function showScoreboard() {
+  const sb = meta?.scoreboard || {};
+  const list = Object.values(sb)
+    .filter(x => x && x.uid)
+    .sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0) || (b.wins || 0) - (a.wins || 0) || ((a.card || 99) - (b.card || 99)));
+
+  const body = document.getElementById("score-body");
+  if (!list.length) {
+    body.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">لا توجد نقاط مسجلة بعد</td></tr>`;
+  } else {
+    body.innerHTML = list.map((p, idx) => {
+      const rp = p.roundPoints || 0;
+      const tp = p.totalPoints || 0;
+      const rpCls = rp > 0 ? "pts-pos" : rp < 0 ? "pts-neg" : "pts-zero";
+      const tpCls = tp > 0 ? "pts-pos" : tp < 0 ? "pts-neg" : "pts-zero";
+      return `<tr>
+        <td>#${idx + 1}</td>
+        <td class="nm">${esc(p.name)} ${p.card ? `(#${p.card})` : ""}</td>
+        <td class="${rpCls}">${formatDelta(rp)}</td>
+        <td class="${tpCls}">${formatDelta(tp)}</td>
+        <td>${p.gamesPlayed || 0}</td>
+        <td>${p.wins || 0}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  const resetBtn = document.getElementById("btn-reset-scores");
+  if (resetBtn) resetBtn.classList.toggle("hidden", !isHost);
+  showModal("scoreboard-modal");
+}
+
+async function resetScores() {
+  if (!isHost || !meta) return;
+  if (!confirm("هل تريد تصفير الجدول النقطي التراكمي لجميع اللاعبين في الغرفة؟")) return;
+  try {
+    const fresh = {};
+    for (const [cardKey, s] of Object.entries(slots || {})) {
+      if (!s || !s.uid) continue;
+      fresh[s.uid] = {
+        uid: s.uid,
+        name: s.name || `لاعب #${cardKey}`,
+        card: parseInt(cardKey, 10),
+        totalPoints: 0,
+        roundPoints: 0,
+        gamesPlayed: 0,
+        wins: 0
+      };
+    }
+    await db.ref(`rooms/${roomCode}/meta/scoreboard`).set(fresh);
+    await sysMsg("♻️ قام المضيف بتصفير الجدول النقطي التراكمي.");
+    toast("تم تصفير النقاط التراكمية", "ok");
+    showScoreboard();
+  } catch (e) {
+    console.error(e);
+    toast("تعذر تصفير النقاط", "err");
+  }
+}
+
+/* ============================================================
    إنشاء الغرفة والدخول
    ============================================================ */
 
@@ -847,7 +1045,8 @@ async function createRoom() {
       restrictVote: false,
       nightState: null,
       banner: null,
-      dealId: 0
+      dealId: 0,
+      scoreboard: null
     }), 10000, "db");
 
     roomCode = code;
@@ -918,7 +1117,6 @@ function enterRoom() {
     renderAutoStatus();
   });
 
-  // توزيع الأدوار الكامل يقرؤه المضيف فقط (حسب قواعد Firebase)
   if (isHost) {
     db.ref(`rooms/${roomCode}/secrets/_deck`).on("value", s => {
       publicDeck = s.val() || null;
@@ -951,7 +1149,6 @@ roomMenuToggle.addEventListener("click", () => {
   roomMenuToggle.setAttribute("aria-expanded", String(roomMenuToggle.getAttribute("aria-expanded") === "false"));
 });
 
-// نموذج إنشاء الغرفة: البداية 5 لاعبين و1 مافيا (الموصى به)، وعند تغيير العدد يعود للموصى به
 document.getElementById("cfg-max").addEventListener("input", () => refreshMafiaSelect());
 document.getElementById("cfg-max").addEventListener("change", () => refreshMafiaSelect());
 document.getElementById("cfg-mafia").addEventListener("change", updateMafiaHint);
@@ -1020,6 +1217,10 @@ function onMetaChange() {
   updateNightBtn();
   renderAutoStatus();
   syncSummary(isFirstMeta);
+
+  if (document.getElementById("scoreboard-modal")?.classList.contains("show")) {
+    showScoreboard();
+  }
 
   if (meta.phase === "revenge" && meta.revengeUid === uid && meta.revengeId !== lastRevengePromptId) {
     lastRevengePromptId = meta.revengeId;
@@ -1095,7 +1296,6 @@ function onMetaChange() {
       btnEndTurn.classList.add("hidden");
     }
 
-    // إرسال ما كتبه المتحدث تلقائياً عند انتهاء وقته
     if (meta.activeSpeakerUid === uid && meta.speakerEndTime && now >= meta.speakerEndTime && flushedKey !== meta.speakerEndTime) {
       flushedKey = meta.speakerEndTime;
       flushDraft();
@@ -1187,7 +1387,6 @@ function nightComplete() {
 async function hostTick(now) {
   if (!isHost || !meta) return;
 
-  // نبضة نشاط: تدل على أن المضيف ما زال متصلاً (تُستخدم للحذف التلقائي للغرف المهجورة)
   if (now - lastBeat > HEARTBEAT_MS) {
     lastBeat = now;
     db.ref(`rooms/${roomCode}/meta/lastActive`)
@@ -1226,7 +1425,6 @@ async function hostTick(now) {
   }
 }
 
-// مرحلة حديث: كل لاعب في الطابور يتحدث بدوره
 async function startSpeakingPhase(phase, icon, title, queue, extra = {}) {
   await metaUpdate({
     phase,
@@ -1243,7 +1441,6 @@ async function startSpeakingPhase(phase, icon, title, queue, extra = {}) {
   await advanceTurn();
 }
 
-// مرحلة بمؤقت (تصويت / ليل / قرار فتى الصالحين)
 async function startTimedPhase(phase, icon, title, secs, extra = {}) {
   await metaUpdate({
     phase,
@@ -1276,7 +1473,6 @@ async function advanceTurn() {
   if (idx < queue.length) {
     const card = queue[idx];
     const s = slots[card];
-    // وقت الحديث واحد لكل أنواع النقاش (بما فيها النقاش الاستثنائي): ما حدده المضيف عند إنشاء الغرفة
     const secs = meta.speakSecs || 55;
     await metaUpdate({
       turnIdx: idx,
@@ -1335,7 +1531,6 @@ async function startSuspicion() {
   await startSpeakingPhase("suspicion", "🔍", `تشكيك — الدورة ${cyc}`, queue);
 }
 
-// التصويت الابتدائي
 async function startVoting() {
   const cyc = meta.cycle || 1;
   await sysMsg("🗳️ بدأ التصويت الابتدائي! اضغط على كرت اللاعب للتصويت.");
@@ -1346,7 +1541,6 @@ async function startVoting() {
   });
 }
 
-// المتصدرون وحدهم يدافعون عن أنفسهم مرة واحدة
 async function finishInitialVote() {
   const top = getTopCards(meta.votes);
   if (!top.length) {
@@ -1364,7 +1558,6 @@ async function finishInitialVote() {
   });
 }
 
-// التصويت النهائي مفتوح لكل اللاعبين، ولا يُفتح بعده دفاع جديد
 async function startFinalVoting() {
   await sysMsg("⚖️ بدأ التصويت النهائي — التصويت مفتوح على جميع اللاعبين.");
   await startTimedPhase("final_voting", "⚖️", "تصويت نهائي", meta.voteSecs || 20, {
@@ -1381,7 +1574,6 @@ async function finishFinalVote() {
     return;
   }
 
-  // تعادل: نقاش استثنائي (بنفس وقت الحديث العادي) ثم تصويت المقصلة بين المتعادلين
   if (top.length > 1) {
     const cand = {};
     top.forEach(x => cand[x] = true);
@@ -1395,10 +1587,9 @@ async function finishFinalVote() {
     return;
   }
 
-  await resolveExits(top);
+  await resolveExits(top, meta.votes || {}, "final_voting");
 }
 
-// تصويت المقصلة الحاسم: محصور بين المتعادلين
 async function startGuillotine() {
   await sysMsg("🪓 بدأ تصويت المقصلة! يُحسم الخروج بين المتعادلين فقط.");
   await startTimedPhase("guillotine", "🪓", "تصويت المقصلة", meta.voteSecs || 20, {
@@ -1414,15 +1605,30 @@ async function finishGuillotine() {
     await startNight();
     return;
   }
-  await resolveExits(top);
+  await resolveExits(top, meta.votes || {}, "guillotine");
 }
 
-// خروج اللاعب/اللاعبين بالتصويت (ثم فتى الصالحين إن كان بينهم، ثم الليل)
-async function resolveExits(top) {
+async function rewardDecisiveVoters(eliminatedCard, votesSnap, votePhase) {
+  if (!DECISIVE_VOTE_PHASES.includes(votePhase)) return;
+  const victimRole = publicDeck?.[eliminatedCard] || "citizen";
+  const victimIsMafia = isMafiaRole(victimRole);
+  const delta = victimIsMafia ? PTS_DECISIVE_MAFIA : PTS_DECISIVE_GOOD;
+  const label = victimIsMafia
+    ? `تصويت حاسم ناجح على مافيا (#${eliminatedCard})`
+    : `تصويت حاسم على صالح (#${eliminatedCard})`;
+
+  for (const [voterUid, votedCard] of Object.entries(votesSnap || {})) {
+    if (parseInt(votedCard, 10) !== eliminatedCard) continue;
+    const voterEntry = Object.entries(slots || {}).find(([, s]) => s && s.uid === voterUid && s.alive);
+    if (!voterEntry) continue;
+    await applyIndividualPoints(parseInt(voterEntry[0], 10), delta, label);
+  }
+}
+
+async function resolveExits(top, votesSnap = {}, votePhase = "final_voting") {
   const names = top.map(x => slots[x]?.name || `#${x}`).join(" و ");
   await announce("💀", top.length > 1 ? `تعادل! خرج معاً: ${names}` : `خرج ${names}`);
 
-  // هل بين الخارجين فتى الصالحين؟ (نلتقط معرّفه قبل الإقصاء)
   let youthUid = null;
   for (const x of top) {
     if (publicDeck?.[x] === "youth" && slots[x]?.uid) youthUid = slots[x].uid;
@@ -1430,12 +1636,11 @@ async function resolveExits(top) {
 
   for (const x of top) {
     await killCard(x, top.length > 1 ? "تعادل في المقصلة — خروج الجميع" : "خرج بالتصويت", "voted");
+    await rewardDecisiveVoters(x, votesSnap, votePhase);
   }
 
-  // فحص الفائز فوراً: إذا انطبقت القاعدة يُعلن الفوز دون انتظار اختيار فتى الصالحين
   if (await checkWinner()) return;
 
-  // فتى الصالحين خرج بالتصويت: يختار لاعباً يخرج معه (إن بقي لاعبون أحياء)
   const stillAlive = aliveCards().filter(c => !top.includes(c));
   if (youthUid && stillAlive.length > 0) {
     await sysMsg("🌱 فتى الصالحين خرج بالتصويت! يختار الآن لاعباً ليخرج معه وتُكشف ورقته.");
@@ -1456,7 +1661,6 @@ async function resolveExits(top) {
 }
 
 async function startNight() {
-  // الأدوار الليلية الحيّة (دون كشف أصحابها) لتظهر في لوحة حالة الليل للجميع
   const present = {};
   for (const [c, r] of Object.entries(publicDeck || {})) {
     if (slots[c]?.alive && ["mafia_sniper", "mafia_silencer", "medic", "sheikh"].includes(r)) {
@@ -1474,11 +1678,11 @@ async function startNight() {
   });
 }
 
-// يقرأ اختيار الشيخ السري ويسجله للملخص ثم يمسحه
 async function collectSheikhPick() {
   const entry = Object.entries(publicDeck || {}).find(([, r]) => r === "sheikh");
   if (!entry) return;
-  const s = slots[entry[0]];
+  const sheikhCard = parseInt(entry[0], 10);
+  const s = slots[sheikhCard];
   if (!s || !s.uid) return;
   try {
     const ref = db.ref(`rooms/${roomCode}/secrets/${s.uid}/pick`);
@@ -1486,6 +1690,9 @@ async function collectSheikhPick() {
     const pick = snap.val();
     if (pick) {
       await logFlag("inquired", pick);
+      if (isMafiaRole(publicDeck?.[pick])) {
+        await applyIndividualPoints(sheikhCard, PTS_SHEIKH_MAFIA, `استعلام الشيخ كشف مافيا (#${pick})`);
+      }
       await ref.remove();
     }
   } catch (e) {
@@ -1500,9 +1707,16 @@ async function finishNight() {
   const medic = ns.medicChoice ? parseInt(ns.medicChoice, 10) : null;
   const silenced = ns.silencerTarget ? parseInt(ns.silencerTarget, 10) : null;
 
-  // تسجيل ما جرى هذه الليلة للملخص النهائي
   if (medic) await logFlag("healed", medic);
   await collectSheikhPick();
+
+  // نقاط ملك الصمت عند إسكات لاعب صالح
+  if (silenced && !isMafiaRole(deck[silenced])) {
+    const silencerEntry = Object.entries(deck).find(([, r]) => r === "mafia_silencer");
+    if (silencerEntry) {
+      await applyIndividualPoints(parseInt(silencerEntry[0], 10), PTS_SILENCER_GOOD, `إسكات لاعب صالح (#${silenced})`);
+    }
+  }
 
   if (!target) {
     await sysMsg("🌅 أشرقت الشمس! لم تقع محاولة اغتيال هذه الليلة.");
@@ -1512,10 +1726,19 @@ async function finishNight() {
   }
 
   if (medic === target) {
+    const medicEntry = Object.entries(deck).find(([, r]) => r === "medic");
+    if (medicEntry) {
+      await applyIndividualPoints(parseInt(medicEntry[0], 10), PTS_MEDIC_SAVE, `إسعاف ناجح لهدف القناص (#${target})`);
+    }
     await sysMsg("🌅 أشرقت الشمس! فشلت محاولة الاغتيال.");
     await announce("🛡️", "فشلت محاولة الاغتيال", "");
     await nextCycle(silenced);
     return;
+  }
+
+  const sniperEntry = Object.entries(deck).find(([, r]) => r === "mafia_sniper");
+  if (sniperEntry) {
+    await applyIndividualPoints(parseInt(sniperEntry[0], 10), PTS_SNIPER_KILL, `اغتيال ليلي ناجح (#${target})`);
   }
 
   const victim = slots[target];
@@ -1523,7 +1746,6 @@ async function finishNight() {
   await announce("🗡️", "نجحت محاولة الاغتيال", victim ? `تم إقصاء ${victim.name}` : "");
   await killCard(target, "أُقصي على يد القناص ليلاً", "assassinated");
 
-  // فحص الفائز فوراً: إذا انطبقت القاعدة يُعلن الفوز دون انتظار اختيار فتى الصالحين
   if (await checkWinner()) return;
 
   if (role === "youth" && victim && victim.uid && aliveCards().filter(c => c !== target).length > 0) {
@@ -1545,9 +1767,19 @@ async function resolveRevenge() {
   const from = meta.revengeFrom || "night";
   const silenced = meta.pendingSilence ? parseInt(meta.pendingSilence, 10) : null;
   const pick = meta.youthRevengePick ? parseInt(meta.youthRevengePick, 10) : null;
+  const youthEntry = Object.entries(publicDeck || {}).find(([, r]) => r === "youth");
+  const youthCard = youthEntry ? parseInt(youthEntry[0], 10) : null;
   await metaUpdate({ youthRevengePick: null, revengeUid: null, revengeFrom: null });
 
   if (pick && slots[pick] && slots[pick].alive) {
+    const pickedIsMafia = isMafiaRole(publicDeck?.[pick]);
+    if (youthCard) {
+      if (pickedIsMafia) {
+        await applyIndividualPoints(youthCard, PTS_YOUTH_MAFIA, `إخراج مافيا مع فتى الصالحين (#${pick})`);
+      } else {
+        await applyIndividualPoints(youthCard, PTS_YOUTH_GOOD, `إخراج صالح مع فتى الصالحين (#${pick})`);
+      }
+    }
     await announce("🌱", "فتى الصالحين يأخذ معه لاعباً", `خرج ${slots[pick].name}`);
     await killCard(pick, "خرج مع فتى الصالحين", "youthTook");
   } else {
@@ -1556,7 +1788,6 @@ async function resolveRevenge() {
 
   if (await checkWinner()) return;
 
-  // خرج بالتصويت ← الليل التالي، خرج بالاغتيال ← دورة نقاش جديدة
   if (from === "vote") await startNight();
   else await nextCycle(silenced);
 }
@@ -1566,7 +1797,6 @@ async function nextCycle(silenced) {
   await startDiscussion(cyc, silenced || null);
 }
 
-// سجل أحداث الجيم (للمضيف فقط) يُستخدم في ملخص النهاية
 function logFlag(flag, card) {
   return db.ref(`rooms/${roomCode}/secrets/_log/${flag}/${card}`).set(true).catch(e => console.error(e));
 }
@@ -1605,7 +1835,6 @@ async function buildSummary(resultText) {
       return {
         card: c,
         name: s.name,
-        // الدور الأصلي الذي وُزّع على اللاعب (قبل أي ترقية)
         role: (orig && orig[k]) || deck[k] || "citizen",
         promoted: has("promoted", c),
         voted: has("voted", c),
@@ -1626,9 +1855,12 @@ async function buildSummary(resultText) {
   };
 }
 
-// إنهاء اللعبة ونشر الملخص للجميع
-async function endGame(icon, text, sysText) {
+async function endGame(icon, text, sysText, winnerTeam) {
   const summary = await buildSummary(`${icon} ${text}`);
+  if (meta) meta.summary = summary;
+  if (winnerTeam) {
+    await finalizeGameScoreboard(winnerTeam);
+  }
   await metaUpdate({
     phase: "game_over",
     activeSpeakerUid: null,
@@ -1640,7 +1872,6 @@ async function endGame(icon, text, sysText) {
   await sysMsg(sysText);
 }
 
-// إذا بقي مافيا واحد فقط حياً ولم يكن قناصاً: يصبح قناصاً ويفقد قدراته الأخرى (بصمت، دون إعلان للجميع)
 async function promoteLastMafia() {
   const deck = publicDeck || {};
   const aliveMafia = [];
@@ -1679,16 +1910,15 @@ async function checkWinner() {
   }
 
   if (mafiaAlive === 0) {
-    await endGame("🏆", "فاز الصالحون!", "🏆 انتهت اللعبة! تم كشف وإقصاء جميع أفراد المافيا — فاز الصالحون!");
+    await endGame("🏆", "فاز الصالحون!", "🏆 انتهت اللعبة! تم كشف وإقصاء جميع أفراد المافيا — فاز الصالحون!", "good");
     return true;
   }
 
   if (nonMafiaAlive <= originalMafiaCount) {
-    await endGame("🎩", "فازت المافيا!", `🎩 انتهت اللعبة! وصل عدد غير المافيا (${nonMafiaAlive}) إلى عدد المافيا الأصلي (${originalMafiaCount}) — فازت المافيا!`);
+    await endGame("🎩", "فازت المافيا!", `🎩 انتهت اللعبة! وصل عدد غير المافيا (${nonMafiaAlive}) إلى عدد المافيا الأصلي (${originalMafiaCount}) — فازت المافيا!`, "mafia");
     return true;
   }
 
-  // اللعبة مستمرة: إن بقي مافيا واحد غير قناص يُرقّى إلى قناص
   await promoteLastMafia();
   return false;
 }
@@ -1697,11 +1927,11 @@ async function handleGameTimeExpired() {
   if (!isHost || !meta || meta.phase === "game_over") return;
   flowToken++;
   flowBusy = false;
-  await endGame("⌛", "انتهى وقت الجيم! فازت المافيا 🎩", "⌛ انتهى وقت الجيم الكامل! فازت المافيا.");
+  await endGame("⌛", "انتهى وقت الجيم! فازت المافيا 🎩", "⌛ انتهى وقت الجيم الكامل! فازت المافيا.", "mafia");
 }
 
 /* ============================================================
-   أزرار المضيف
+   أزرار المضيف (متوافق مع قواعد Firebase الفرعية)
    ============================================================ */
 
 async function startOrResetGame() {
@@ -1742,22 +1972,26 @@ async function startOrResetGame() {
     const wordObj = pickWord();
     const queue = shuffle(joinedEntries.map(([k]) => parseInt(k, 10)));
 
-    // كائن واحد يحوي كل الأسرار: لا نكتب مساراً أباً ومساراً ابناً معاً
+    // 1) تحديث حالة الكروت في مسار slots
+    const slotUpdates = {};
+    for (const [c] of joinedEntries) {
+      slotUpdates[`${c}/alive`] = true;
+      slotUpdates[`${c}/handRaised`] = false;
+      slotUpdates[`${c}/revealedRole`] = null;
+    }
+    await db.ref(`rooms/${roomCode}/slots`).update(slotUpdates);
+
+    // 2) كتابة الأسرار في مسار secrets
     const secretsObj = {
       _deck: deckMap,
-      _orig: deckMap,   // الأدوار الأصلية الموزّعة (للملخص النهائي بعد أي ترقية)
+      _orig: deckMap,
       _word: wordObj,
       _dealId: dealId
     };
 
-    const updates = {};
-
     for (const [c, s] of joinedEntries) {
       const role = deckMap[c];
       const isMaf = isMafiaRole(role);
-      updates[`rooms/${roomCode}/slots/${c}/alive`] = true;
-      updates[`rooms/${roomCode}/slots/${c}/handRaised`] = false;
-      updates[`rooms/${roomCode}/slots/${c}/revealedRole`] = null;
 
       const mafiaPeers = Object.entries(deckMap)
         .filter(([oc, orole]) => oc !== c && isMafiaRole(orole))
@@ -1772,7 +2006,6 @@ async function startOrResetGame() {
         partner: mafiaPeers.join(" | ")
       };
 
-      // الشيخ يحمل في ورقته الخاصة قائمة المافيا ليحسب نتيجة استفهامه محلياً
       if (role === "sheikh") {
         secretsObj[s.uid].mafiaCards = Object.fromEntries(
           Object.entries(deckMap).filter(([, r]) => isMafiaRole(r)).map(([k]) => [k, true])
@@ -1780,38 +2013,57 @@ async function startOrResetGame() {
       }
     }
 
-    updates[`rooms/${roomCode}/secrets`] = secretsObj;
+    await db.ref(`rooms/${roomCode}/secrets`).set(secretsObj);
 
-    updates[`rooms/${roomCode}/meta/dealId`] = dealId;
-    updates[`rooms/${roomCode}/meta/cycle`] = 1;
-    updates[`rooms/${roomCode}/meta/phase`] = "discussion";
-    updates[`rooms/${roomCode}/meta/gameEndTime`] = Date.now() + (meta.gameMins || 45) * 60000;
-    updates[`rooms/${roomCode}/meta/votes`] = null;
-    updates[`rooms/${roomCode}/meta/candidates`] = null;
-    updates[`rooms/${roomCode}/meta/restrictVote`] = false;
-    updates[`rooms/${roomCode}/meta/nightState`] = null;
-    updates[`rooms/${roomCode}/meta/nightRoles`] = null;
-    updates[`rooms/${roomCode}/meta/spokenInRound`] = null;
-    updates[`rooms/${roomCode}/meta/silencedCard`] = null;
-    updates[`rooms/${roomCode}/meta/activeSpeakerUid`] = null;
-    updates[`rooms/${roomCode}/meta/speakerEndTime`] = 0;
-    updates[`rooms/${roomCode}/meta/phaseEndTime`] = 0;
-    updates[`rooms/${roomCode}/meta/turnQueue`] = queue;
-    updates[`rooms/${roomCode}/meta/turnIdx`] = -1;
-    updates[`rooms/${roomCode}/meta/revengeUid`] = null;
-    updates[`rooms/${roomCode}/meta/revengeFrom`] = null;
-    updates[`rooms/${roomCode}/meta/youthRevengePick`] = null;
-    updates[`rooms/${roomCode}/meta/pendingSilence`] = null;
-    updates[`rooms/${roomCode}/meta/summary`] = null;
-    updates[`rooms/${roomCode}/meta/lastActive`] = firebase.database.ServerValue.TIMESTAMP;
-    updates[`rooms/${roomCode}/meta/banner`] = {
-      id: dealId,
-      icon: "💬",
-      text: "نقاش — الدورة 1",
-      sub: "تم توزيع الأدوار — راجع بطاقتك"
-    };
+    // 3) تهيئة نقاط الجولة وحفظ الجدول التراكمي في meta/scoreboard
+    const existingScores = meta.scoreboard || {};
+    const nextScoreboard = { ...existingScores };
+    for (const [c, s] of joinedEntries) {
+      const prev = nextScoreboard[s.uid] || {};
+      nextScoreboard[s.uid] = {
+        uid: s.uid,
+        name: s.name || prev.name || `لاعب #${c}`,
+        card: parseInt(c, 10),
+        totalPoints: prev.totalPoints || 0,
+        roundPoints: 0,
+        gamesPlayed: prev.gamesPlayed || 0,
+        wins: prev.wins || 0
+      };
+    }
 
-    await db.ref().update(updates);
+    // 4) تحديث بيانات الجولة في مسار meta
+    await metaUpdate({
+      dealId,
+      mafiaCount,
+      scoreboard: nextScoreboard,
+      cycle: 1,
+      phase: "discussion",
+      gameEndTime: Date.now() + (meta.gameMins || 45) * 60000,
+      votes: null,
+      candidates: null,
+      restrictVote: false,
+      nightState: null,
+      nightRoles: null,
+      spokenInRound: null,
+      silencedCard: null,
+      activeSpeakerUid: null,
+      speakerEndTime: 0,
+      phaseEndTime: 0,
+      turnQueue: queue,
+      turnIdx: -1,
+      revengeUid: null,
+      revengeFrom: null,
+      youthRevengePick: null,
+      pendingSilence: null,
+      summary: null,
+      banner: {
+        id: dealId,
+        icon: "💬",
+        text: "نقاش — الدورة 1",
+        sub: "تم توزيع الأدوار — راجع بطاقتك"
+      }
+    });
+
     await sysMsg("🎲 تم توزيع الأدوار واختيار الكلمة عشوائياً! راجعوا بطاقاتكم، وسيبدأ الحديث بعد لحظات.");
     toast("تم بدء القرعة وتوزيع الأدوار بنجاح", "ok");
 
@@ -1907,7 +2159,6 @@ async function doKick(num) {
       await metaUpdate({ speakerEndTime: 1 });
     }
     if (await checkWinner()) {
-      // إنهاء أي سير جولة جارٍ بعد انتهاء اللعبة
       flowToken++;
       flowBusy = false;
     }
@@ -2017,7 +2268,6 @@ async function pickCard(num) {
   toast(`اخترت الكرت #${num}`, "ok");
 }
 
-// إرسال ما كتبه اللاعب في خانة الدردشة (يُستخدم عند انتهاء الوقت أو إنهاء الدور)
 async function flushDraft() {
   const inp = document.getElementById("chat-inp");
   const text = inp.value.trim();
@@ -2037,7 +2287,6 @@ async function flushDraft() {
 
 async function endMyTurn() {
   if (!meta || meta.activeSpeakerUid !== uid) return;
-  // نرسل المسودة أولاً (لأنك ما زلت المتحدث الحالي)، ثم نجعل الوقت منتهياً فينقل المضيف الدور
   await flushDraft();
   try { await sysMsg(`⏭️ أنهى ${myName} (#${myCard}) دوره.`); } catch (e) {}
   try {
@@ -2158,7 +2407,6 @@ function openNightModal() {
     fillTargets(list, false, async c => {
       if (busy) return;
       busy = true;
-      // اختيارك يُسجَّل سراً عند المضيف فقط (للملخص النهائي)؛ إن فشل لا يؤثر على الاستفهام
       try {
         await db.ref(`rooms/${roomCode}/secrets/${uid}/pick`).set(c);
       } catch (e) {
@@ -2166,7 +2414,6 @@ function openNightModal() {
       }
       const res = await db.ref(`rooms/${roomCode}/meta/nightState/sheikhDone`).transaction(curr => curr ? undefined : true);
       if (!res.committed) return closeModal("action-modal");
-      // النتيجة تُحسب محلياً من ورقة الشيخ الخاصة ولا تُرسل لأحد
       const verdict = (mySecret.mafiaCards && mySecret.mafiaCards[c]) ? "مافيا 🎩" : "صالح 🛡️";
       document.getElementById("act-title").textContent = "✨ نتيجة الاستفهام";
       document.getElementById("act-sub").textContent = `#${c} (${slots[c]?.name || ""}): ${verdict}`;
