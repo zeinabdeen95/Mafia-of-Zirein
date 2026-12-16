@@ -400,6 +400,14 @@
       </div>
 
       <div id="box-create" class="hidden mt-8" style="border-top:1px solid var(--border); padding-top:12px;">
+        <div style="margin-bottom:8px;">
+          <label for="cfg-role-mode">صفتك في هذه الغرفة</label>
+          <select id="cfg-role-mode">
+            <option value="judge">⚖️ حكم مراقب (لا يلعب — يراقب ختم الصلاح والضوابط)</option>
+            <option value="player">🎭 لاعب (أشارك في اللعب وأختار كرتاً)</option>
+          </select>
+        </div>
+
         <div class="grid-2">
           <div>
             <label for="cfg-max">اللاعبون (4-20)</label>
@@ -1019,6 +1027,9 @@ async function createRoom() {
     const maxPlayers = sanitizePlayerCount(rawMax);
     document.getElementById("cfg-max").value = maxPlayers;
 
+    const roleMode = document.getElementById("cfg-role-mode").value;
+    const creatorIsJudge = roleMode === "judge";
+
     const mafiaSel = parseInt(document.getElementById("cfg-mafia").value, 10);
     const mafiaCount = resolveMafiaCount(maxPlayers, mafiaSel);
 
@@ -1030,8 +1041,9 @@ async function createRoom() {
     await withTimeout(db.ref(`rooms/${code}/meta`).set({
       hostUid: uid,
       hostName: name,
-      judgeUid: uid,
-      judgeName: name,
+      creatorMode: roleMode,
+      judgeUid: creatorIsJudge ? uid : null,
+      judgeName: creatorIsJudge ? name : null,
       maxPlayers,
       mafiaCount,
       gameMins,
@@ -1110,7 +1122,7 @@ function enterRoom() {
   document.getElementById("view-room").classList.remove("hidden");
   document.getElementById("my-name-txt").textContent = myName;
   document.getElementById("room-code-txt").textContent = roomCode;
-  document.getElementById("my-role-txt").textContent = isHost ? "⚖️ حكم مراقب / مضيف" : "🎭 لاعب";
+  document.getElementById("my-role-txt").textContent = isHost ? "👑 مضيف الغرفة" : "🎭 لاعب";
   document.getElementById("room-controls").classList.toggle("hidden", !isHost);
   document.getElementById("player-bar").classList.remove("hidden");
   if (isHost) updateWordsLeft();
@@ -1120,7 +1132,7 @@ function enterRoom() {
     meta = s.val();
     document.getElementById("my-role-txt").textContent = isJudgeUser()
       ? "⚖️ حكم مراقب"
-      : (isHost ? "👑 مضيف" : "🎭 لاعب");
+      : (isHost ? "👑 مضيف / لاعب" : "🎭 لاعب");
     onMetaChange();
   });
 
@@ -1514,27 +1526,6 @@ async function advanceTurn() {
     await sysMsg("✅ انتهى النقاش بين غير المصوّت عليهم.");
     await startGuillotine();
   }
-}
-
-async function startSealOfGood(cyc, silenced) {
-  await sysMsg(`🔏 بدأت جولة «ختم الصلاح» (الدورة ${cyc}): يلمّح الصالحون حول كلمة السر بدون أسماء والمافيا يراقب، والحكم يقيّم الردود.`);
-  await startTimedPhase("seal_of_good", "🔏", `ختم الصلاح — الدورة ${cyc}`, Math.max(45, (meta.speakSecs || 55) * 2), {
-    cycle: cyc,
-    silencedCard: silenced || null,
-    sealHints: null,
-    sealVerdicts: null,
-    votes: null,
-    candidates: null,
-    nonVotedPool: null,
-    restrictVote: false,
-    nightState: null,
-    nightRoles: null,
-    revengeUid: null,
-    revengeFrom: null,
-    youthRevengePick: null,
-    pendingSilence: null,
-    inquiryTurn: null
-  });
 }
 
 async function startDiscussion(cyc, silenced) {
@@ -2075,11 +2066,14 @@ async function startOrResetGame() {
       };
     }
 
+    const activeJudgeUid = meta.judgeUid || null;
+    const activeJudgeName = activeJudgeUid ? (meta.judgeName || myName) : null;
+
     await metaUpdate({
       dealId,
       mafiaCount,
-      judgeUid: uid,
-      judgeName: myName,
+      judgeUid: activeJudgeUid,
+      judgeName: activeJudgeName,
       scoreboard: nextScoreboard,
       cycle: 1,
       phase: "seal_of_good",
@@ -2403,6 +2397,7 @@ function renderGrid() {
 }
 
 async function pickCard(num) {
+  if (isJudgeUser()) return toast("أنت حكم مراقب ولا تحجز كرت لعب", "err");
   if (myCard) return toast(`كرتك #${myCard} مقفل ولا يتغير`, "err");
   if (Object.values(slots).some(s => s && s.uid === uid)) return;
 
@@ -2806,7 +2801,6 @@ function updateChatLock() {
     return;
   }
 
-  // إجابة الاستيضاح العلني المباشر
   if (meta.phase === "discussion" && meta.inquiryTurn && meta.inquiryTurn.targetUid === uid && meta.inquiryTurn.question && !meta.inquiryTurn.answer) {
     inp.disabled = false;
     btn.disabled = false;
@@ -2816,7 +2810,6 @@ function updateChatLock() {
     return;
   }
 
-  // جولة ختم الصلاح: الصالحون فقط يكتبون بدون أسماء، والمافيا يراقب
   if (meta.phase === "seal_of_good") {
     const canSealWrite = mySecret && isGoodRole(mySecret.role) && !(meta.sealVerdicts && meta.sealVerdicts[myCard]);
     inp.disabled = !canSealWrite;
