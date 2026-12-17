@@ -43,9 +43,7 @@
       transition: background 0.45s ease;
     }
 
-    body.night-mode {
-      background: #020306 !important;
-    }
+    body.night-mode { background: #020306 !important; }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -170,9 +168,14 @@
       padding: 8px 12px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
 
+    .inquiry-banner {
+      background: rgba(6, 182, 212, 0.12); border: 1px solid var(--cyan); border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 10px; font-size: 0.84rem; line-height: 1.65;
+    }
+
     .rule-banner {
       background: rgba(212, 175, 55, 0.08); border: 1px solid var(--border); border-radius: 12px;
-      padding: 8px 12px; margin-bottom: 10px; font-size: 0.78rem; color: var(--muted); line-height: 1.5;
+      padding: 8px 12px; margin-bottom: 10px; font-size: 0.78rem; color: var(--muted); line-height: 1.55;
     }
 
     .p-card {
@@ -188,24 +191,14 @@
     .p-card.out { border-color: var(--red); background: rgba(69,10,10,0.4); opacity: 0.85; }
 
     .p-num { position: absolute; top: 5px; right: 7px; font-family: 'Cinzel', serif; font-size: 0.74rem; font-weight: 900; color: var(--gold); }
-    .p-hand { position: absolute; top: 4px; left: 5px; font-size: 0.88rem; padding: 1px 4px; border-radius: 6px; }
-    .p-hand.spoken-before { background: rgba(168, 85, 247, 0.32); border: 1px solid var(--purple); box-shadow: 0 0 8px rgba(168, 85, 247, 0.55); }
-
     .speak-badge {
       background: var(--green); color: #04150e; font-family: 'Cinzel', serif; font-size: 0.68rem;
       font-weight: 900; padding: 0px 5px; border-radius: 6px; margin-right: 3px;
     }
-    .silenced-tag { font-size: 0.68rem; color: #fca5a5; background: rgba(220, 38, 38, 0.25); padding: 0 5px; border-radius: 5px; }
-
+    .silenced-tag { font-size: 0.68rem; color: #fca5a5; background: rgba(220, 38, 38, 0.25); padding: 0 5px; border-radius: 5px; display: block; }
     .p-icon { width: 42px; height: 42px; border-radius: 50%; background: #080d1a; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; margin-top: 10px; }
     .p-name { font-size: 0.8rem; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; display: flex; align-items: center; justify-content: center; gap: 3px; }
-    .p-out-role { color: #f87171; font-size: 0.7rem; font-weight: 900; }
-
-    .voters-list {
-      font-size: 0.67rem; color: var(--gold-light); background: rgba(0, 0, 0, 0.55);
-      border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 6px; padding: 2px 4px;
-      width: 100%; line-height: 1.25; margin-top: 3px; word-break: break-word;
-    }
+    .p-out-role { color: #f87171; font-size: 0.7rem; font-weight: 900; display: block; }
 
     .chat-log {
       background: #080d1a; border: 1px solid var(--border); border-radius: 10px; height: 185px;
@@ -222,7 +215,6 @@
     .modal.show { display: flex; }
 
     .role-box { width: 100%; max-width: 340px; border-radius: 18px; padding: 20px 16px; text-align: center; background: var(--surface); border: 2px solid var(--gold); }
-
     .r-mafia { background: linear-gradient(160deg, #18181b, #09090b); border-color: var(--red); }
     .r-mafia .r-art { filter: grayscale(100%) contrast(135%); border-color: var(--red); }
     .r-sheikh { background: linear-gradient(160deg, #291d05, #120d02); border-color: var(--amber); box-shadow: 0 0 28px rgba(245,158,11,0.35); }
@@ -231,8 +223,7 @@
     .r-medic .r-art { border-color: #22d3ee; }
     .r-youth {
       background: radial-gradient(circle at 20% 20%, rgba(16,185,129,0.22) 2px, transparent 2px), linear-gradient(160deg, #064e3b, #022c22);
-      background-size: 14px 14px, 100% 100%;
-      border-color: var(--green);
+      background-size: 14px 14px, 100% 100%; border-color: var(--green);
     }
     .r-youth .r-art { border-color: #34d399; }
     .r-judge { background: linear-gradient(160deg, #1e1b4b, #09081c); border-color: var(--purple); }
@@ -256,7 +247,6 @@
 
     #room-menu-toggle { display: none; }
     .code-pill { font-size: 1rem; line-height: 1.5; }
-    .voters-list, .silenced-tag, .p-out-role { display: block; }
     #player-bar > .btn { flex: 1; }
 
     @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
@@ -302,7 +292,7 @@
       <div id="role-art" class="r-art">🏠</div>
       <div id="role-badge" class="r-badge">🏠</div>
     </div>
-    <h2 id="role-name" class="font-kufi" style="font-size:1.45rem;">مواطن</h2>
+    <h2 id="role-name" class="font-kufi" style="font-size:1.45rem;">مواطن صالح</h2>
     <p id="role-help" style="font-size:0.85rem; color:var(--muted); margin-top:4px;"></p>
     <div class="secret-box">
       <div id="secret-title" style="font-size:0.82rem; color:var(--gold-light);">الكلمة السرية:</div>
@@ -310,7 +300,7 @@
       <div id="secret-partner" class="hidden" style="font-size:0.84rem; color:#f87171; margin-top:6px; font-weight:700;"></div>
       <div id="secret-judge-info" class="hidden" style="font-size:0.82rem; color:#c4b5fd; margin-top:8px; text-align:right; line-height:1.6;"></div>
     </div>
-    <button class="btn btn-gold" onclick="closeModal('role-modal')">إخفاء البطاقة</button>
+    <button type="button" class="btn btn-gold" onclick="closeModal('role-modal')">إخفاء البطاقة</button>
   </div>
 </div>
 
@@ -319,7 +309,7 @@
     <h3 id="act-title" class="font-kufi" style="color:var(--gold-light); margin-bottom:4px;"></h3>
     <p id="act-sub" style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;"></p>
     <div id="act-list" style="display:flex; flex-direction:column; gap:7px; max-height:55vh; overflow-y:auto;"></div>
-    <button id="act-close" class="btn btn-outline mt-8" onclick="closeModal('action-modal')">إغلاق</button>
+    <button id="act-close" type="button" class="btn btn-outline mt-8" onclick="closeModal('action-modal')">إغلاق</button>
   </div>
 </div>
 
@@ -333,19 +323,27 @@
       <div style="font-size:0.82rem; color:var(--gold-light); margin-top:6px;">ملاحظة النمط:</div>
       <div id="sum-hint" style="font-size:0.9rem; font-weight:700;">---</div>
     </div>
+    <div id="bias-review-box" class="secret-box hidden" style="border-color:var(--amber);">
+      <div class="font-kufi" style="color:var(--gold-light); font-size:0.9rem; margin-bottom:6px;">⚖️ تصويت الأغلبية المطلقة على محاباة حكم شيخ الصالحين</div>
+      <div id="bias-tally-txt" style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;"></div>
+      <div class="grid-2">
+        <button type="button" class="btn btn-red btn-sm" onclick="castBiasVote('biased')">⚠️ يحابي فريقه</button>
+        <button type="button" class="btn btn-green btn-sm" onclick="castBiasVote('fair')">✓ لم يحابِ</button>
+      </div>
+    </div>
     <div class="sum-scroll">
       <table class="sum-table">
         <thead>
           <tr>
             <th>#</th><th>الاسم</th><th>الدور</th>
-            <th>🗳️<br>تصويت</th><th>🗡️<br>اغتيال</th><th>✚<br>إسعاف</th><th>✨<br>استعلام</th><th>🌱<br>الفتى</th>
+            <th>🗳️<br>تصويت</th><th>🗡️<br>اغتيال</th><th>🔏<br>ختم</th><th>✚<br>إسعاف</th><th>✨<br>استعلام</th><th>🌱<br>الفتى</th>
           </tr>
         </thead>
         <tbody id="sum-body"></tbody>
       </table>
     </div>
     <div style="font-size:0.72rem; color:var(--muted); margin-top:6px; line-height:1.6;">
-      ✓ نعم · ✗ لا — 🗳️ خرج بالتصويت · 🗡️ اغتيل · ✚ اختاره المسعف · ✨ استعلم عنه الشيخ · 🌱 أخرجه فتى الصالحين
+      ✓ نعم · ✗ لا — 🗳️ خرج بالتصويت · 🗡️ اغتيل · 🔏 أُخرج في ختم الصلاح · ✚ اختاره المسعف · ✨ استعلم عنه الشيخ · 🌱 أخرجه فتى الصالحين
     </div>
     <button type="button" class="btn btn-gold mt-8" onclick="closeModal('summary-modal')">إغلاق</button>
   </div>
@@ -401,10 +399,10 @@
 
       <div id="box-create" class="hidden mt-8" style="border-top:1px solid var(--border); padding-top:12px;">
         <div style="margin-bottom:8px;">
-          <label for="cfg-role-mode">صفتك في هذه الغرفة</label>
-          <select id="cfg-role-mode">
-            <option value="judge">⚖️ حكم مراقب (لا يلعب — يراقب ختم الصلاح والضوابط)</option>
-            <option value="player">🎭 لاعب (أشارك في اللعب وأختار كرتاً)</option>
+          <label for="cfg-sheikh-judge">هل تريد أن يكون شيخ الصالحين نفسه الحكم؟</label>
+          <select id="cfg-sheikh-judge">
+            <option value="no">لا — أدخل كمضيف/حكم مراقب لا يلعب</option>
+            <option value="yes">نعم — شيخ الصالحين يكون الحكم وله صلاحيات الشيخ والحكم</option>
           </select>
         </div>
 
@@ -476,8 +474,10 @@
     </div>
 
     <div id="rule-note" class="rule-banner">
-      يُمنع الدفاع عن النفس أو توجيه الاتهام أو الافتراء أو الحلف الكاذب أو كشف الأدوار. محور النقاش هو السياق والتلميحات حول الكلمة السرية.
+      القواعد: تحليل التلميحات والسياق، مناقشة الردود غير المفهومة، أو إعطاء تلميحات إضافية عن الكلمة لإبعاد الشبهة. يُمنع الاتهام المتبادل أو الشخصي، الدفاع عن النفس، الافتراء، اليمين الكاذب، أو كشف الأدوار.
     </div>
+
+    <div id="inquiry-banner" class="inquiry-banner hidden"></div>
 
     <div id="night-status" class="card-box hidden" style="border-color:var(--gold); font-size:0.88rem; line-height:1.9;"></div>
 
@@ -494,7 +494,7 @@
     </div>
 
     <div id="judge-panel" class="card-box hidden" style="border-color:var(--purple);">
-      <div class="font-kufi" style="color:#d8b4fe; font-size:0.92rem; margin-bottom:6px;">⚖️ لوحة الحكم المراقب</div>
+      <div class="font-kufi" style="color:#d8b4fe; font-size:0.92rem; margin-bottom:6px;">⚖️ لوحة إدارة / حكم الغرفة</div>
       <div id="judge-info" style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;"></div>
       <div id="judge-seal-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;"></div>
       <div class="grid-2">
@@ -595,10 +595,10 @@ const WORDS = [
 ];
 
 const ROLES = {
-  judge:          { title: "حكم مراقب", icon: "⚖️", cls: "r-judge", help: "مراقب محايد لا يلعب؛ يراقب ردود «ختم الصلاح» ويمنح العبور أو الإخراج المبكر، ويضبط الالتزام بالضوابط." },
+  judge:          { title: "حكم مراقب", icon: "⚖️", cls: "r-judge", help: "مراقب لا يلعب؛ يعرف كلمة السر والأدوار، ويقيّم ردود «ختم الصلاح» ويراقب الالتزام بالضوابط." },
   mafia_sniper:   { title: "مافيا قناص", icon: "🎯", cls: "r-mafia", help: "أنت القناص في المافيا؛ لا تملك كلمة سر ولا تلميحاً، وتختار ليلاً ضحية الاغتيال." },
   mafia_silencer: { title: "المافيا ملك الصمت", icon: "🤐", cls: "r-mafia", help: "أنت ملك الصمت في المافيا؛ لا تملك كلمة سر ولا تلميحاً، وتختار ليلاً لاعباً لمنعه من الكلام في الجولة التالية." },
-  mafia:          { title: "مافيا", icon: "🎩", cls: "r-mafia", help: "مافيا عادي بدون كلمة سر ولا تلميح؛ راقب التلميحات وافهم السياق دون اتهام أو دفاع عن النفس." },
+  mafia:          { title: "مافيا", icon: "🎩", cls: "r-mafia", help: "مافيا بدون كلمة سر ولا تلميح؛ راقب التلميحات والسياق دون اتهام أو دفاع عن النفس." },
   sheikh:         { title: "شيخ الصالحين", icon: "✨", cls: "r-sheikh", help: "من الصالحين وتعرف الكلمة؛ تستعلم ليلاً عن لاعب واحد لمعرفة هل هو صالح أم لا." },
   medic:          { title: "المسعف", icon: "✚", cls: "r-medic", help: "من الصالحين وتعرف الكلمة؛ تحمي لاعباً كل ليلة من الاغتيال." },
   youth:          { title: "فتى الصالحين", icon: "🌱", cls: "r-youth", help: "من الصالحين وتعرف الكلمة؛ إذا خرجت تختار لاعباً يخرج معك فوراً وتُكشف ورقته." },
@@ -628,7 +628,6 @@ const TIMED_LABEL = {
 };
 
 const BANNER_MS = 2400;
-const ROLE_READ_MS = 4500;
 const NIGHT_SECS = 45;
 const REVENGE_SECS = 30;
 const SPEAK_GRACE_MS = 1500;
@@ -687,9 +686,7 @@ function toast(msg, type = "", ms = 3200) {
 }
 
 if (FB_OK) {
-  auth.onAuthStateChanged(u => {
-    if (u) uid = u.uid;
-  });
+  auth.onAuthStateChanged(u => { if (u) uid = u.uid; });
   auth.signInAnonymously().catch(err => {
     console.error(err);
     toast("تأكد من تفعيل Anonymous Auth في Firebase", "err");
@@ -706,8 +703,18 @@ function isGoodRole(role) {
   return role === "sheikh" || role === "medic" || role === "youth" || role === "citizen";
 }
 
-function isJudgeUser() {
-  return !!(meta && meta.judgeUid && meta.judgeUid === uid);
+function isSheikhJudgeMode() {
+  return !!(meta && meta.sheikhIsJudge);
+}
+
+function isSheikhJudgeUser() {
+  return !!(isSheikhJudgeMode() && mySecret && mySecret.role === "sheikh");
+}
+
+function hasJudgeAuthority() {
+  if (!meta) return false;
+  if (isSheikhJudgeMode()) return isSheikhJudgeUser();
+  return isHost;
 }
 
 function shuffle(arr) {
@@ -1027,9 +1034,7 @@ async function createRoom() {
     const maxPlayers = sanitizePlayerCount(rawMax);
     document.getElementById("cfg-max").value = maxPlayers;
 
-    const roleMode = document.getElementById("cfg-role-mode").value;
-    const creatorIsJudge = roleMode === "judge";
-
+    const sheikhIsJudge = document.getElementById("cfg-sheikh-judge").value === "yes";
     const mafiaSel = parseInt(document.getElementById("cfg-mafia").value, 10);
     const mafiaCount = resolveMafiaCount(maxPlayers, mafiaSel);
 
@@ -1041,9 +1046,9 @@ async function createRoom() {
     await withTimeout(db.ref(`rooms/${code}/meta`).set({
       hostUid: uid,
       hostName: name,
-      creatorMode: roleMode,
-      judgeUid: creatorIsJudge ? uid : null,
-      judgeName: creatorIsJudge ? name : null,
+      sheikhIsJudge,
+      judgeUid: sheikhIsJudge ? null : uid,
+      judgeName: sheikhIsJudge ? null : name,
       maxPlayers,
       mafiaCount,
       gameMins,
@@ -1069,7 +1074,9 @@ async function createRoom() {
       scoreboard: null,
       sealHints: null,
       sealVerdicts: null,
-      inquiryTurn: null
+      inquiryTurn: null,
+      biasVotes: null,
+      biasFlipped: false
     }), 10000, "db");
 
     roomCode = code;
@@ -1117,12 +1124,30 @@ async function joinRoom() {
   }
 }
 
+function updateHeaderRoleBadge() {
+  const el = document.getElementById("my-role-txt");
+  if (!el) return;
+  if (meta?.phase === "seal_of_good") {
+    el.textContent = isHost ? "👑 مضيف الغرفة" : "🎭 مشارك";
+    return;
+  }
+  if (isSheikhJudgeUser()) {
+    el.textContent = "⚖️✨ شيخ الصالحين والحكم";
+  } else if (isHost && !meta?.sheikhIsJudge) {
+    el.textContent = "⚖️ حكم مراقب";
+  } else if (isHost) {
+    el.textContent = "👑 مضيف الغرفة";
+  } else {
+    el.textContent = "🎭 لاعب";
+  }
+}
+
 function enterRoom() {
   document.getElementById("view-home").classList.add("hidden");
   document.getElementById("view-room").classList.remove("hidden");
   document.getElementById("my-name-txt").textContent = myName;
   document.getElementById("room-code-txt").textContent = roomCode;
-  document.getElementById("my-role-txt").textContent = isHost ? "👑 مضيف الغرفة" : "🎭 لاعب";
+  updateHeaderRoleBadge();
   document.getElementById("room-controls").classList.toggle("hidden", !isHost);
   document.getElementById("player-bar").classList.remove("hidden");
   if (isHost) updateWordsLeft();
@@ -1130,9 +1155,7 @@ function enterRoom() {
   db.ref(`rooms/${roomCode}/meta`).on("value", s => {
     if (!s.exists()) return;
     meta = s.val();
-    document.getElementById("my-role-txt").textContent = isJudgeUser()
-      ? "⚖️ حكم مراقب"
-      : (isHost ? "👑 مضيف / لاعب" : "🎭 لاعب");
+    updateHeaderRoleBadge();
     onMetaChange();
   });
 
@@ -1142,6 +1165,7 @@ function enterRoom() {
     renderGrid();
     renderAutoStatus();
     renderJudgePanel();
+    renderInquiryBanner();
   });
 
   if (isHost) {
@@ -1164,6 +1188,8 @@ function enterRoom() {
     const isNewDeal = !mySecret || mySecret.dealId !== d.dealId;
     const roleChanged = !!mySecret && !isNewDeal && mySecret.role !== d.role;
     mySecret = d;
+    updateHeaderRoleBadge();
+    renderJudgePanel();
     if (isNewDeal || roleChanged) showRoleModal();
     if (roleChanged) {
       toast("🎯 بقيتَ آخر المافيا، فأصبحتَ مافيا قناص وفقدتَ قدراتك السابقة!", "ok", 9000);
@@ -1215,6 +1241,28 @@ function showBanner(icon, text, sub) {
   }, BANNER_MS - 200);
 }
 
+function renderInquiryBanner() {
+  const box = document.getElementById("inquiry-banner");
+  if (!box) return;
+  const inq = meta?.inquiryTurn;
+  if (meta?.phase !== "discussion" || !inq || !inq.question) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  const asker = `${esc(inq.askerName || "لاعب")} (#${esc(inq.askerCard || "")})`;
+  const target = `${esc(inq.targetName || "لاعب")} (#${esc(inq.targetCard || "")})`;
+  const ansHtml = inq.answer
+    ? `<div style="margin-top:4px; color:#6ee7b7;"><b>الإجابة:</b> ${esc(inq.answer)}</div>`
+    : `<div style="margin-top:4px; color:var(--amber);"><b>الإجابة:</b> بانتظار رد ${target}...</div>`;
+  box.innerHTML = `
+    <div class="font-kufi" style="color:#67e8f9; margin-bottom:2px;">❓ استيضاح علني مباشر</div>
+    <div><b>السائل:</b> ${asker} ← <b>المسؤول:</b> ${target}</div>
+    <div style="margin-top:3px;"><b>السؤال:</b> «${esc(inq.question)}»</div>
+    ${ansHtml}
+  `;
+}
+
 function onMetaChange() {
   if (!meta) return;
 
@@ -1245,10 +1293,14 @@ function onMetaChange() {
   updateChatLock();
   updateNightBtn();
   updateInquiryBtn();
+  renderInquiryBanner();
   renderAutoStatus();
   renderJudgePanel();
   syncSummary(isFirstMeta);
 
+  if (document.getElementById("summary-modal")?.classList.contains("show") && meta.phase === "game_over") {
+    showSummary();
+  }
   if (document.getElementById("scoreboard-modal")?.classList.contains("show")) {
     showScoreboard();
   }
@@ -1314,13 +1366,7 @@ function onMetaChange() {
       spTimerLabel.textContent = "الوقت";
       spHint.classList.add("hidden");
       spTimerTxt.textContent = `${leftSec}ث`;
-      let who = TIMED_LABEL[meta.phase];
-      if (VOTE_PHASES.includes(meta.phase)) {
-        const eligibleVoters = Object.entries(slots).filter(([c, s]) => s && s.uid && s.alive && !isMafiaRole(publicDeck?.[c]));
-        const votedN = Object.keys(meta.votes || {}).length;
-        who += ` (${votedN}/${eligibleVoters.length || 1})`;
-      }
-      spWho.textContent = who;
+      spWho.textContent = TIMED_LABEL[meta.phase];
       btnEndTurn.classList.add("hidden");
     } else {
       spBanner.classList.add("hidden");
@@ -1520,6 +1566,10 @@ async function advanceTurn() {
   await metaUpdate({ turnIdx: idx, activeSpeakerUid: null, speakerEndTime: 0 });
 
   if (phase === "discussion") {
+    const inq = meta.inquiryTurn;
+    if (inq && inq.question && !inq.answer) {
+      await sysMsg(`ℹ️ انتهى النقاش دون رد كتابي من المسؤول ${inq.targetName || ""} (#${inq.targetCard || ""}) على استيضاح ${inq.askerName || ""}.`);
+    }
     await sysMsg("✅ انتهى النقاش المرئي بالأسماء.");
     await startVoting();
   } else if (phase === "tiebreak") {
@@ -1563,7 +1613,7 @@ async function startDiscussion(cyc, silenced) {
 
 async function startVoting() {
   const cyc = meta.cycle || 1;
-  await sysMsg("🗳️ بدأ التصويت الأولي! (المافيا لا يصوّت، وتظهر أعداد الأصوات فقط).");
+  await sysMsg("🗳️ بدأ التصويت الأولي! (يخرج صاحب أعلى تصويت مباشرة دون دفاع عن النفس، ولا تُعرض الأصوات).");
   await startTimedPhase("voting", "🗳️", `تصويت أولي — الدورة ${cyc}`, meta.voteSecs || 20, {
     votes: null,
     candidates: null,
@@ -1883,6 +1933,7 @@ async function buildSummary(resultText) {
         promoted: has("promoted", c),
         voted: has("voted", c),
         assassinated: has("assassinated", c),
+        sealRejected: has("sealRejected", c),
         healed: has("healed", c),
         inquired: has("inquired", c),
         youthTook: has("youthTook", c),
@@ -1910,10 +1961,44 @@ async function endGame(icon, text, sysText, winnerTeam) {
     activeSpeakerUid: null,
     speakerEndTime: 0,
     phaseEndTime: 0,
+    biasVotes: null,
+    biasFlipped: false,
     banner: { id: Date.now(), icon, text, sub: "" },
     summary
   });
   await sysMsg(sysText);
+}
+
+function getTotalParticipantsCount() {
+  const joined = Object.values(slots || {}).filter(s => s && s.uid).length;
+  return Math.max(joined, Object.keys(meta?.biasVotes || {}).length, 1);
+}
+
+async function castBiasVote(choice) {
+  if (!meta || meta.phase !== "game_over" || !meta.sheikhIsJudge || !uid) return;
+  await db.ref(`rooms/${roomCode}/meta/biasVotes/${uid}`).set(choice);
+  toast(choice === "biased" ? "سجّلت صوتك: يحابي فريقه" : "سجّلت صوتك: لم يحابِ", "ok");
+
+  const snap = await db.ref(`rooms/${roomCode}/meta/biasVotes`).once("value");
+  const votes = snap.val() || {};
+  const vals = Object.values(votes);
+  const biasedCount = vals.filter(v => v === "biased").length;
+  const totalParticipants = getTotalParticipantsCount();
+  const majorityBiased = biasedCount > totalParticipants / 2;
+
+  if (majorityBiased && !meta.biasFlipped && isHost) {
+    const nextSummary = {
+      ...(meta.summary || {}),
+      id: Date.now(),
+      result: `🎩 فازت المافيا! (أغلبية مطلقة ${biasedCount}/${totalParticipants} على محاباة حكم شيخ الصالحين)`
+    };
+    await metaUpdate({
+      biasFlipped: true,
+      summary: nextSummary,
+      banner: { id: Date.now(), icon: "🎩", text: "فازت المافيا!", sub: `بقرار الأغلبية المطلقة (${biasedCount} من ${totalParticipants}) على محاباة شيخ الصالحين` }
+    });
+    await sysMsg(`⚖️ حسمت الأغلبية المطلقة (${biasedCount} من ${totalParticipants}) وجود محاباة من حكم شيخ الصالحين — تم إعلان فوز المافيا!`);
+  }
 }
 
 async function promoteLastMafia() {
@@ -2025,8 +2110,15 @@ async function startOrResetGame() {
       _dealId: dealId
     };
 
+    let assignedSheikhUid = null;
+    let assignedSheikhName = null;
+
     for (const [c, s] of joinedEntries) {
       const role = deckMap[c];
+      if (role === "sheikh") {
+        assignedSheikhUid = s.uid;
+        assignedSheikhName = s.name;
+      }
       const isMaf = isMafiaRole(role);
 
       const mafiaPeers = Object.entries(deckMap)
@@ -2039,7 +2131,8 @@ async function startOrResetGame() {
         card: parseInt(c, 10),
         secret: isMaf ? "بدون كلمة سر ولا تلميح — راقب السياق" : wordObj.word,
         isHint: isMaf,
-        partner: mafiaPeers.join(" | ")
+        partner: mafiaPeers.join(" | "),
+        isSheikhJudge: !!(meta.sheikhIsJudge && role === "sheikh")
       };
 
       if (role === "sheikh") {
@@ -2066,14 +2159,16 @@ async function startOrResetGame() {
       };
     }
 
-    const activeJudgeUid = meta.judgeUid || null;
-    const activeJudgeName = activeJudgeUid ? (meta.judgeName || myName) : null;
+    const activeJudgeUid = meta.sheikhIsJudge ? assignedSheikhUid : uid;
+    const activeJudgeName = meta.sheikhIsJudge ? assignedSheikhName : myName;
 
     await metaUpdate({
       dealId,
       mafiaCount,
       judgeUid: activeJudgeUid,
       judgeName: activeJudgeName,
+      biasVotes: null,
+      biasFlipped: false,
       scoreboard: nextScoreboard,
       cycle: 1,
       phase: "seal_of_good",
@@ -2107,7 +2202,7 @@ async function startOrResetGame() {
       }
     });
 
-    await sysMsg("🔏 بدأت جولة «ختم الصلاح»: يكتب الصالحون ردودهم حول كلمة السر دون أسماء، والحكم يقيّم صلاحية الرد.");
+    await sysMsg("🔏 بدأت جولة «ختم الصلاح»: يكتب الصالحون ردودهم حول كلمة السر دون أسماء، ويُقيّم ارتباطها بالكلمة قبل الانتقال.");
     toast("تم بدء اللعبة في جولة ختم الصلاح", "ok");
   });
 }
@@ -2146,7 +2241,8 @@ async function advanceRoundStep() {
 function renderJudgePanel() {
   const panel = document.getElementById("judge-panel");
   if (!panel || !meta) return;
-  const show = isJudgeUser() && meta.phase !== "lobby" && meta.phase !== "game_over";
+  const canJudge = hasJudgeAuthority();
+  const show = canJudge && meta.phase !== "lobby" && meta.phase !== "game_over";
   panel.classList.toggle("hidden", !show);
   if (!show) return;
 
@@ -2156,9 +2252,9 @@ function renderJudgePanel() {
   const verdicts = meta.sealVerdicts || {};
 
   if (meta.phase === "seal_of_good") {
-    info.textContent = "قيّم ردود الصالحين حول كلمة السر: إما السماح بالانتقال (ختم الصلاح) أو الإخراج المبكر.";
+    info.textContent = "قيّم ارتباط رد كل صالح بكلمة السر: سماح بالانتقال أو إخراج مبكر مع كشف ورقته (دون إظهار اسم أو هوية المُقيّم).";
     const items = Object.entries(slots)
-      .filter(([, s]) => s && s.uid && s.alive)
+      .filter(([c, s]) => s && s.uid && s.alive && publicDeck?.[c] && isGoodRole(publicDeck[c]))
       .map(([c, s]) => {
         const cardNum = parseInt(c, 10);
         const h = hints[cardNum];
@@ -2172,40 +2268,47 @@ function renderJudgePanel() {
           <div style="color:var(--muted); margin:4px 0;">الرد: ${h ? esc(h.text) : "لم يكتب بعد"}</div>
           <div class="row">
             <button type="button" class="btn btn-green btn-sm" onclick="judgeSealDecision(${cardNum}, true)">✓ سماح</button>
-            <button type="button" class="btn btn-red btn-sm" onclick="judgeSealDecision(${cardNum}, false)">✕ إخراج مبكر</button>
+            <button type="button" class="btn btn-red btn-sm" onclick="judgeSealDecision(${cardNum}, false)">✕ إخراج مع كشف</button>
           </div>
         </div>`;
       });
     list.innerHTML = items.join("");
   } else {
-    info.textContent = "راقب التزام اللاعبين بالضوابط (منع الاتهام، الدفاع، الافتراء، اليمين الكاذب، أو كشف الأدوار).";
+    info.textContent = "راقب الالتزام بالضوابط (منع الاتهام، الدفاع، الافتراء، اليمين الكاذب، أو كشف الأدوار).";
     list.innerHTML = "";
   }
 }
 
 async function judgeSealDecision(cardNum, allowed) {
-  if (!isJudgeUser() || !meta) return;
+  if (!hasJudgeAuthority() || !meta) return;
   const s = slots[cardNum];
   if (!s || !s.uid || !s.alive) return;
 
   await db.ref(`rooms/${roomCode}/meta/sealVerdicts/${cardNum}`).set(allowed ? "approved" : "rejected");
   if (allowed) {
-    await sysMsg(`🔏 منح الحكم «ختم الصلاح» للاعب #${cardNum} (${s.name}) للانتقال للمرحلة التالية.`);
-    toast(`تم منح ختم الصلاح لـ #${cardNum}`, "ok");
+    await sysMsg(`🔏 تم منح «ختم الصلاح» للرد المجهول (#${cardNum}) للانتقال إلى المرحلة التالية.`);
+    toast(`تم منح ختم الصلاح للرد #${cardNum}`, "ok");
   } else {
-    await killCard(cardNum, "لم يرتبط رده بكلمة السر في ختم الصلاح (إخراج مبكر)", null);
+    const role = publicDeck?.[cardNum] || "citizen";
+    await db.ref(`rooms/${roomCode}/slots/${cardNum}`).update({
+      alive: false,
+      handRaised: false,
+      revealedRole: role
+    });
+    await logFlag("sealRejected", cardNum);
+    await sysMsg(`🚪 خرج ${s.name} (#${cardNum}) في «ختم الصلاح» لعدم ارتباط رده بكلمة السر — تم كشف الورقة: ${ROLES[role]?.title || role}`);
     if (isHost) await checkWinner();
-    toast(`تم إخراج #${cardNum} مبكراً`, "err");
+    toast(`تم إخراج #${cardNum} مع كشف ورقته`, "err");
   }
   renderJudgePanel();
 }
 
 function openJudgeModerationModal() {
-  if (!isJudgeUser() || !meta) return;
+  if (!hasJudgeAuthority() || !meta) return;
   const list = document.getElementById("act-list");
   list.innerHTML = "";
-  document.getElementById("act-title").textContent = "⚖️ إنذار أو طرد لاعب";
-  document.getElementById("act-sub").textContent = "اختر لاعباً لتوجيه إنذار علني أو طرده لمخالفة الضوابط:";
+  document.getElementById("act-title").textContent = "⚠️ إنذار أو طرد لاعب";
+  document.getElementById("act-sub").textContent = "اختر لاعباً لتوجيه إنذار أو طرده لمخالفة الضوابط:";
   document.getElementById("act-close").classList.remove("hidden");
 
   for (const [k, s] of Object.entries(slots)) {
@@ -2230,7 +2333,8 @@ function openJudgeModerationModal() {
     bWarn.textContent = "⚠️ إنذار";
     bWarn.onclick = async () => {
       closeModal("action-modal");
-      await sysMsg(`⚠️ إنذار من الحكم للاعب ${s.name} (#${num}): الالتزام بالضوابط وعدم الاتهام أو كشف الأدوار.`);
+      const prefix = isSheikhJudgeMode() ? "تنبيه الضوابط" : "إنذار من الحكم";
+      await sysMsg(`⚠️ ${prefix} للاعب ${s.name} (#${num}): الالتزام بتحليل السياق وعدم الاتهام أو كشف الأدوار.`);
       toast(`تم توجيه إنذار لـ ${s.name}`, "ok");
     };
 
@@ -2296,7 +2400,7 @@ async function doKick(num) {
 
     if (!inGame) {
       await db.ref(`rooms/${roomCode}/slots/${num}`).remove();
-      await sysMsg(`🚫 طُرد ${s.name} (#${num}) من الغرفة.`);
+      await sysMsg(`🚫 تم استبعاد ${s.name} (#${num}) من الغرفة.`);
       toast("تم طرد اللاعب", "ok");
       return;
     }
@@ -2304,12 +2408,12 @@ async function doKick(num) {
     await logFlag("kicked", num);
 
     if (!wasAlive) {
-      await sysMsg(`🚫 طُرد ${s.name} (#${num}) من الغرفة.`);
+      await sysMsg(`🚫 تم استبعاد ${s.name} (#${num}) من الغرفة.`);
       toast("تم طرد اللاعب", "ok");
       return;
     }
 
-    await killCard(num, "طُرد من الغرفة", null);
+    await killCard(num, "تم إخراجه لمخالفة الضوابط", null);
     if (meta.activeSpeakerUid === kUid) {
       await metaUpdate({ speakerEndTime: 1 });
     }
@@ -2334,14 +2438,6 @@ function renderGrid() {
   const grid = document.getElementById("cards-grid");
   const built = [];
   const now = Date.now();
-
-  const voteCountsByCard = {};
-  if (meta.votes && VOTE_PHASES.includes(meta.phase)) {
-    for (const targetCard of Object.values(meta.votes)) {
-      voteCountsByCard[targetCard] = (voteCountsByCard[targetCard] || 0) + 1;
-    }
-  }
-
   const candPhases = ["final_voting", "tiebreak", "guillotine"];
 
   for (let i = 1; i <= meta.maxPlayers; i++) {
@@ -2369,18 +2465,12 @@ function renderGrid() {
       const remSpeak = isSpeaking ? Math.max(0, Math.ceil((meta.speakerEndTime - now) / 1000)) : 0;
       const speakBadgeHtml = isSpeaking ? `<span class="speak-badge" data-speaker-badge="${meta.speakerEndTime}">${remSpeak}ث</span>` : "";
 
-      const vCount = voteCountsByCard[i] || 0;
-      const votersHtml = vCount > 0
-        ? `<span class="voters-list">🗳️ عدد الأصوات: ${vCount}</span>`
-        : "";
-
       div.innerHTML = `
         <span class="p-num">#${i}</span>
         <span class="p-icon">${rObj ? rObj.icon : "🎭"}</span>
         <span class="p-name">${esc(slot.name)} ${speakBadgeHtml}</span>
         ${isSilenced ? `<span class="silenced-tag">🤐 مُسكت</span>` : ""}
         ${rObj ? `<span class="p-out-role">OUT • ${rObj.title}</span>` : ""}
-        ${votersHtml}
       `;
       div.onclick = () => onCardClick(i, slot);
     }
@@ -2397,7 +2487,6 @@ function renderGrid() {
 }
 
 async function pickCard(num) {
-  if (isJudgeUser()) return toast("أنت حكم مراقب ولا تحجز كرت لعب", "err");
   if (myCard) return toast(`كرتك #${myCard} مقفل ولا يتغير`, "err");
   if (Object.values(slots).some(s => s && s.uid === uid)) return;
 
@@ -2419,8 +2508,8 @@ async function flushDraft() {
     if (meta?.phase === "seal_of_good") {
       await db.ref(`rooms/${roomCode}/meta/sealHints/${myCard}`).set({ text, at: Date.now() });
       await db.ref(`rooms/${roomCode}/chat`).push({
-        sender: "ختم الصلاح (بدون اسم)",
-        card: "مجهول",
+        sender: "ختم الصلاح",
+        card: "بدون اسم",
         text,
         sys: false
       });
@@ -2505,7 +2594,7 @@ function openPublicInquiryModal() {
   const list = document.getElementById("act-list");
   list.innerHTML = "";
   document.getElementById("act-title").textContent = "❓ استيضاح علني مباشر";
-  document.getElementById("act-sub").textContent = "اختر لاعباً لتوجيه سؤال مباشر حول الكلمة دون اتهام (وعليه الإجابة):";
+  document.getElementById("act-sub").textContent = "اختر المسؤول ووجّه سؤالاً حول الكلمة دون اتهام:";
   document.getElementById("act-close").classList.remove("hidden");
 
   for (const [k, s] of Object.entries(slots)) {
@@ -2517,19 +2606,21 @@ function openPublicInquiryModal() {
     b.style.justifyContent = "space-between";
     b.innerHTML = `<span>#${num} - ${esc(s.name)}</span><span>استيضاح ◀</span>`;
     b.onclick = async () => {
-      const q = prompt(`اكتب سؤالك المباشر حول الكلمة للاعب ${s.name} (#${num}) دون اتهام:`);
+      const q = prompt(`اكتب سؤالك المباشر حول الكلمة للمسؤول ${s.name} (#${num}) دون اتهام:`);
       if (!q || !q.trim()) return;
       closeModal("action-modal");
+      const cleanQ = q.trim();
       await db.ref(`rooms/${roomCode}/meta/inquiryTurn`).update({
         used: true,
         targetCard: num,
         targetUid: s.uid,
         targetName: s.name,
-        question: q.trim()
+        question: cleanQ
       });
-      await sysMsg(`❓ استيضاح علني من ${myName} (#${myCard}) إلى ${s.name} (#${num}) حول الكلمة: «${q.trim()}» — بانتظار إجابة ${s.name}.`);
+      await sysMsg(`❓ استيضاح علني — السائل: ${myName} (#${myCard}) | المسؤول: ${s.name} (#${num}) | السؤال: «${cleanQ}»`);
       toast("تم إرسال الاستيضاح العلني", "ok");
       updateInquiryBtn();
+      renderInquiryBanner();
     };
     list.appendChild(b);
   }
@@ -2684,7 +2775,7 @@ function openYouthRevenge() {
 }
 
 async function showRoleModal() {
-  if (isJudgeUser() && publicDeck) {
+  if (isHost && !meta?.sheikhIsJudge && publicDeck) {
     let wordText = "---";
     try {
       const wSnap = await db.ref(`rooms/${roomCode}/secrets/_word`).once("value");
@@ -2712,11 +2803,15 @@ async function showRoleModal() {
   document.getElementById("secret-judge-info").classList.add("hidden");
   if (!mySecret) return toast("لم يتم توزيع الأدوار بعد", "err");
   const r = ROLES[mySecret.role] || ROLES.citizen;
+  const isSJ = isSheikhJudgeUser();
+
   document.getElementById("role-box").className = `role-box ${r.cls}`;
-  document.getElementById("role-art").textContent = r.icon;
+  document.getElementById("role-art").textContent = isSJ ? "⚖️" : r.icon;
   document.getElementById("role-badge").textContent = r.icon;
-  document.getElementById("role-name").textContent = r.title;
-  document.getElementById("role-help").textContent = r.help;
+  document.getElementById("role-name").textContent = isSJ ? "حكم + شيخ الصالحين" : r.title;
+  document.getElementById("role-help").textContent = isSJ
+    ? "أنت شيخ الصالحين والحكم في هذه الغرفة: تعرف الكلمة وتستعلم ليلاً، وتقيّم ردود الصالحين وتراقب الضوابط دون كشف هويتك كحكم."
+    : r.help;
   document.getElementById("secret-title").textContent = mySecret.isHint ? "حالة الكلمة للمافيا:" : "الكلمة السرية:";
   document.getElementById("secret-main").textContent = mySecret.secret;
   const pEl = document.getElementById("secret-partner");
@@ -2754,6 +2849,21 @@ function showSummary() {
   document.getElementById("sum-word").textContent = s.word || "—";
   document.getElementById("sum-hint").textContent = s.hint || "—";
 
+  const biasBox = document.getElementById("bias-review-box");
+  if (biasBox) {
+    const showBias = !!(meta?.sheikhIsJudge && !meta?.biasFlipped);
+    biasBox.classList.toggle("hidden", !showBias);
+    if (showBias) {
+      const vals = Object.values(meta.biasVotes || {});
+      const biasedC = vals.filter(v => v === "biased").length;
+      const fairC = vals.filter(v => v === "fair").length;
+      const totalParticipants = getTotalParticipantsCount();
+      const needMoreThan = Math.floor(totalParticipants / 2) + 1;
+      document.getElementById("bias-tally-txt").textContent =
+        `الأصوات: يحابي (${biasedC}) · لم يحابِ (${fairC}) من أصل ${totalParticipants} مشاركين — يلزم ${needMoreThan} أصوات لقلب النتيجة للمافيا`;
+    }
+  }
+
   const mark = b => b ? '<span class="ok">✓</span>' : '<span class="no">✗</span>';
   const rows = toArr(s.rows);
   document.getElementById("sum-body").innerHTML = rows.map(r => {
@@ -2767,6 +2877,7 @@ function showSummary() {
       <td>${ro.icon} ${esc(ro.title)}${promo}</td>
       <td>${mark(r.voted)}</td>
       <td>${mark(r.assassinated)}</td>
+      <td>${mark(r.sealRejected)}</td>
       <td>${mark(r.healed)}</td>
       <td>${mark(r.inquired)}</td>
       <td>${mark(r.youthTook)}</td>
@@ -2783,11 +2894,11 @@ function updateChatLock() {
   const st = document.getElementById("speak-txt");
   const now = Date.now();
 
-  if (isJudgeUser() && meta.phase !== "lobby" && meta.phase !== "game_over") {
+  if (hasJudgeAuthority() && meta.phase !== "lobby" && meta.phase !== "game_over" && meta.phase !== "seal_of_good") {
     inp.disabled = false;
     btn.disabled = false;
-    inp.placeholder = "رسالة حكم / تنبيه للغرفة...";
-    st.textContent = "⚖️ الحكم المراقب";
+    inp.placeholder = "رسالة تنبيه / ضبط السياق...";
+    st.textContent = "⚖️ مراقبة الضوابط";
     st.style.color = "#d8b4fe";
     return;
   }
@@ -2815,8 +2926,8 @@ function updateChatLock() {
     inp.disabled = !canSealWrite;
     btn.disabled = !canSealWrite;
     if (canSealWrite) {
-      inp.placeholder = "اكتب ردك/تلميحك حول كلمة السر (سيظهر بدون اسمك)...";
-      st.textContent = "🔏 جولة ختم الصلاح";
+      inp.placeholder = "اكتب ردك حول كلمة السر (سيظهر بدون اسمك)...";
+      st.textContent = "🔏 ختم الصلاح";
       st.style.color = "#34d399";
     } else {
       inp.placeholder = "مراقبة جولة ختم الصلاح...";
@@ -2853,21 +2964,17 @@ async function sendMsg() {
   const text = inp.value.trim();
   if (!text) return;
 
-  if (isJudgeUser() && meta.phase !== "lobby" && meta.phase !== "game_over") {
-    inp.value = "";
-    await sysMsg(`⚖️ الحكم المراقب: ${text}`);
-    return;
-  }
-
   if (meta.phase === "discussion" && meta.inquiryTurn && meta.inquiryTurn.targetUid === uid && meta.inquiryTurn.question && !meta.inquiryTurn.answer) {
+    const inq = meta.inquiryTurn;
     inp.value = "";
     await db.ref(`rooms/${roomCode}/meta/inquiryTurn/answer`).set(text);
     await db.ref(`rooms/${roomCode}/chat`).push({
-      sender: myName,
-      card: `#${myCard} (إجابة استيضاح)`,
-      text,
+      sender: `السائل: ${inq.askerName} (#${inq.askerCard}) ← المسؤول: ${myName} (#${myCard})`,
+      card: `السؤال: ${inq.question}`,
+      text: `الإجابة: ${text}`,
       sys: false
     });
+    renderInquiryBanner();
     return;
   }
 
@@ -2878,8 +2985,8 @@ async function sendMsg() {
     inp.value = "";
     await db.ref(`rooms/${roomCode}/meta/sealHints/${myCard}`).set({ text, at: Date.now() });
     await db.ref(`rooms/${roomCode}/chat`).push({
-      sender: "ختم الصلاح (بدون اسم)",
-      card: "مجهول",
+      sender: "ختم الصلاح",
+      card: "بدون اسم",
       text,
       sys: false
     });
@@ -2888,6 +2995,11 @@ async function sendMsg() {
   }
 
   if (meta.activeSpeakerUid !== uid || Date.now() >= (meta.speakerEndTime || 0)) {
+    if (hasJudgeAuthority() && meta.phase !== "lobby" && meta.phase !== "game_over") {
+      inp.value = "";
+      await sysMsg(`⚖️ تنبيه الضوابط: ${text}`);
+      return;
+    }
     return toast("ليس دورك للحديث الآن", "err");
   }
   inp.value = "";
