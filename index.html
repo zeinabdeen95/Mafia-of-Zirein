@@ -234,6 +234,8 @@
     .r-art { width: 100px; height: 100px; border-radius: 50%; border: 2.5px solid var(--gold); background: #080d1a; display: flex; align-items: center; justify-content: center; font-size: 3rem; }
     .r-badge { position: absolute; bottom: -2px; right: -2px; width: 34px; height: 34px; border-radius: 50%; background: #080d1a; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
 
+    .secret-box { background: rgba(0,0,0,0.45); border: 1px dashed var(--gold); border-radius: 12px; padding: 12px; margin: 12px 0; }
+
     .sum-scroll { overflow-x: auto; }
     .sum-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 8px; }
     .sum-table th, .sum-table td { border: 1px solid var(--border); padding: 6px 4px; text-align: center; }
@@ -270,8 +272,6 @@
       #act-close { flex-shrink: 0; }
     }
     @media (max-width: 380px) { #cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-    .secret-box { background: rgba(0,0,0,0.45); border: 1px dashed var(--gold); border-radius: 12px; padding: 12px; margin: 12px 0; }
   </style>
 </head>
 <body>
@@ -595,7 +595,7 @@ const WORDS = [
 ];
 
 const ROLES = {
-  judge:          { title: "حكم مراقب", icon: "⚖️", cls: "r-judge", help: "مراقب لا يلعب؛ يعرف كلمة السر والأدوار، ويقيّم ردود «ختم الصلاح» ويراقب الالتزام بالضوابط." },
+  judge:          { title: "حكم مراقب", icon: "⚖️", cls: "r-judge", help: "مضيف وحكم مراقب لا يلعب؛ يعرف كلمة السر والأدوار، ويقيّم ردود «ختم الصلاح» ويراقب الالتزام بالضوابط." },
   mafia_sniper:   { title: "مافيا قناص", icon: "🎯", cls: "r-mafia", help: "أنت القناص في المافيا؛ لا تملك كلمة سر ولا تلميحاً، وتختار ليلاً ضحية الاغتيال." },
   mafia_silencer: { title: "المافيا ملك الصمت", icon: "🤐", cls: "r-mafia", help: "أنت ملك الصمت في المافيا؛ لا تملك كلمة سر ولا تلميحاً، وتختار ليلاً لاعباً لمنعه من الكلام في الجولة التالية." },
   mafia:          { title: "مافيا", icon: "🎩", cls: "r-mafia", help: "مافيا بدون كلمة سر ولا تلميح؛ راقب التلميحات والسياق دون اتهام أو دفاع عن النفس." },
