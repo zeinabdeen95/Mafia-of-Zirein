@@ -1368,7 +1368,10 @@ async function finalizeReview() {
 }
 
 async function startSeal(sealers) {
-  await db.ref(`rooms/${roomCode}/seal`).remove();
+  const oldSeal = sealData || {};
+  for (const c of Object.keys(oldSeal)) {
+    await db.ref(`rooms/${roomCode}/seal/${c}`).remove().catch(() => {});
+  }
   await sysMsg("✋ بدأ ختم الصلاح: يكتب كل صالح ردّه حول كلمة السر، والأسماء مخفية.");
   await startTimedPhase("seal", "✋", "ختم الصلاح", meta.speakSecs || 55, {
     sealQueue: sealers,
@@ -1387,6 +1390,7 @@ async function startSeal(sealers) {
     warnings: null
   });
 }
+
 
 async function startSealJudge() {
   await metaUpdate({
