@@ -566,14 +566,15 @@ async function startOrResetGame() {
     await baseRef.child("secrets/_log").remove().catch(() => {});
 
     const sealers = [], slotUpdates = {};
-    for (const [c, s] of joined) {
-      const role = deckMap[c], isMaf = isMafiaRole(role);
-      slotUpdates[`${c}/alive`] = true; slotUpdates[`${c}/revealedRole`] = null;
-      const peers = Object.entries(deckMap).filter(([oc, r]) => oc !== c && isMafiaRole(r)).map(([oc, r]) => `${ROLES[r].title}: ${slots[oc]?.name || `#${oc}`}`);
-      const payload = { dealId, role, card: parseInt(c, 10), secret: isMaf ? null : wordObj.word, isHint: isMaf, partner: isMaf ? (peers.join(" | ") || "عضو المافيا الوحيد") : "" };
+    for (const [cStr, s] of joined) {
+      const cNum = parseInt(cStr, 10);
+      const role = deckMap[cStr], isMaf = isMafiaRole(role);
+      slotUpdates[`${cNum}/alive`] = true; slotUpdates[`${cNum}/revealedRole`] = null;
+      const peers = Object.entries(deckMap).filter(([oc, r]) => oc !== cStr && isMafiaRole(r)).map(([oc, r]) => `${ROLES[r].title}: ${slots[oc]?.name || `#${oc}`}`);
+      const payload = { dealId, role, card: cNum, secret: isMaf ? null : wordObj.word, isHint: isMaf, partner: isMaf ? (peers.join(" | ") || "عضو المافيا الوحيد") : "" };
       if (role === "sheikh") payload.mafiaCards = Object.fromEntries(Object.entries(deckMap).filter(([, r]) => isMafiaRole(r)).map(([k]) => [k, true]));
       await baseRef.child(`secrets/${s.uid}`).set(payload);
-      if (SEAL_WRITER_ROLES.includes(role)) sealers.push(parseInt(c, 10));
+      if (SEAL_WRITER_ROLES.includes(role)) sealers.push(cNum);
     }
     await baseRef.child("slots").update(slotUpdates);
     await baseRef.child("seal").remove().catch(() => {});
@@ -597,16 +598,26 @@ async function startSealJudge() {
 }
 
 async function judgeSeal(c, ok) {
-  const sheikhNow = isSheikh || mySecret?.role === "sheikh";
+  const roleNow = mySecret?.role;
+  const sheikhNow = isSheikh || roleNow === "sheikh";
   if (!sheikhNow || meta?.phase !== "sealjudge") return;
-  await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(ok);
+  try {
+    await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(ok);
+  } catch (e) {
+    toast("فشل حفظ التقييم (تحقق من Rules): " + e.message, "err", 4000);
+  }
 }
 
 async function submitSheikhEvaluation() {
-  const sheikhNow = isSheikh || mySecret?.role === "sheikh";
+  const roleNow = mySecret?.role;
+  const sheikhNow = isSheikh || roleNow === "sheikh";
   if (!sheikhNow || meta?.phase !== "sealjudge") return;
-  await db.ref(`rooms/${roomCode}/meta/sealEvalSignal`).set({ byUid: uid, at: Date.now() });
-  toast("تم إرسال التقييم للمضيف", "ok");
+  try {
+    await db.ref(`rooms/${roomCode}/meta/sealEvalSignal`).set({ byUid: uid, at: Date.now() });
+    toast("تم إرسال التقييم للمضيف", "ok");
+  } catch (e) {
+    toast("فشل إرسال التقييم: " + e.message, "err", 4000);
+  }
 }
 
 async function finishSeal() {
