@@ -600,23 +600,25 @@ async function startSealJudge() {
 async function judgeSeal(c, ok) {
   const roleNow = mySecret?.role;
   const sheikhNow = isSheikh || roleNow === "sheikh";
-  if (!sheikhNow || meta?.phase !== "sealjudge") return;
+  if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
+  if (!sheikhNow && !isHost) return toast("التقييم لشيخ الصالحين فقط", "err");
   try {
     await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(ok);
   } catch (e) {
-    toast("فشل حفظ التقييم (تحقق من Rules): " + e.message, "err", 4000);
+    toast("رفضت القواعد التقييم: " + e.message, "err", 4500);
   }
 }
 
 async function submitSheikhEvaluation() {
   const roleNow = mySecret?.role;
   const sheikhNow = isSheikh || roleNow === "sheikh";
-  if (!sheikhNow || meta?.phase !== "sealjudge") return;
+  if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
+  if (!sheikhNow && !isHost) return toast("التقييم لشيخ الصالحين فقط", "err");
   try {
     await db.ref(`rooms/${roomCode}/meta/sealEvalSignal`).set({ byUid: uid, at: Date.now() });
     toast("تم إرسال التقييم للمضيف", "ok");
   } catch (e) {
-    toast("فشل إرسال التقييم: " + e.message, "err", 4000);
+    toast("فشل إرسال التقييم: " + e.message, "err", 4500);
   }
 }
 
@@ -642,7 +644,7 @@ function renderSeal() {
   const canWrite = meta.phase === "seal" && myCard && slots[myCard]?.alive && roleNow && SEAL_WRITER_ROLES.includes(roleNow) && inSealQueue;
   writeBox.classList.toggle("hidden", !canWrite);
 
-  const canEval = sheikhNow && meta.phase === "sealjudge";
+  const canEval = (sheikhNow || isHost) && meta.phase === "sealjudge";
   evalAct.classList.toggle("hidden", !canEval);
 
   const order = toArr(meta.sealOrder);
@@ -656,7 +658,16 @@ function renderSeal() {
   }).join("");
 }
 
-async function sendSeal() { const t = document.getElementById("seal-inp").value.trim(); if (!t || !myCard) return; await db.ref(`rooms/${roomCode}/seal/${myCard}`).update({ text: t }); toast("تم الإرسال", "ok"); }
+async function sendSeal() {
+  const t = document.getElementById("seal-inp").value.trim();
+  if (!t || !myCard) return;
+  try {
+    await db.ref(`rooms/${roomCode}/seal/${myCard}/text`).set(t);
+    toast("تم الإرسال", "ok");
+  } catch (e) {
+    toast("فشل إرسال الرد: " + e.message, "err", 4000);
+  }
+}
 
 async function startDiscussion(cyc, silenced) {
   if (meta?.gameEnded) return;
