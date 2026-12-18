@@ -431,7 +431,7 @@ let meta = null, slots = {}, publicDeck = null, judgeWord = null, sealData = {};
 let myCard = null, mySecret = null, timerId = null, lastBannerId = null, firstMetaSeen = false;
 let timeoutTriggered = false, lastRevengePromptId = null, kickedHandled = false, summaryShownId = null;
 let bannerHideTimeout = null, flushedSpeakerEnd = null, flushedInterrogationKey = null, reviewBusy = false;
-let flowBusy = false, flowToken = 0, lastFlowErrorAt = 0;
+let flowBusy = false, flowToken = 0, lastFlowErrorAt = 0, lastSecretFetchDeal = 0;
 
 function toast(msg, type = "", ms = 3200) {
   const el = document.createElement("div");
@@ -627,6 +627,14 @@ function onMetaChange() {
   canAdvance = isHost || isJudge;
   ensureStaffListeners();
 
+  if (meta.dealId && (!mySecret || mySecret.dealId !== meta.dealId) && lastSecretFetchDeal !== meta.dealId) {
+    lastSecretFetchDeal = meta.dealId;
+    db.ref(`rooms/${roomCode}/secrets/${uid}`).once("value").then(s => {
+      const d = s.val();
+      if (d?.role) { mySecret = d; updateNightBtn(); renderSeal(); }
+    }).catch(() => {});
+  }
+
   document.body.classList.toggle("night-mode", meta.phase === "night");
   document.getElementById("cycle-txt").textContent = `الدورة ${meta.cycle || 1}`;
   document.getElementById("phase-txt").textContent = PHASE_LABEL[meta.phase] || meta.phase;
@@ -765,6 +773,7 @@ async function runFlow(fn) {
 
 async function forceAdvancePhase() {
   if (!canAdvance || !meta) return;
+  if (meta.phase === "lobby") return toast("اضغط «بدء / إعادة قرعة» لبدء الجيم أولاً", "err");
   flowToken++;
   flowBusy = false;
   const p = meta.phase;
@@ -838,16 +847,14 @@ async function startOrResetGame() {
     const wordObj = WORDS[Math.floor(Math.random() * WORDS.length)];
 
     const baseRef = db.ref(`rooms/${roomCode}`);
-    await baseRef.child("secrets").set({
-      _deck: deckMap,
-      _orig: deckMap,
-      _word: wordObj,
-      _dealId: dealId
-    });
+    await baseRef.child("secrets/_deck").set(deckMap);
+    await baseRef.child("secrets/_orig").set(deckMap);
+    await baseRef.child("secrets/_word").set(wordObj);
+    await baseRef.child("secrets/_dealId").set(dealId);
 
     const sealers = [];
-    const secretWrites = [];
     const slotUpdates = {};
+    const failedPlayers = [];
 
     for (const [c, s] of joined) {
       const role = deckMap[c];
@@ -870,11 +877,16 @@ async function startOrResetGame() {
         );
       }
 
-      secretWrites.push(baseRef.child(`secrets/${s.uid}`).set(secretPayload));
+      try {
+        await baseRef.child(`secrets/${s.uid}`).set(secretPayload);
+      } catch (err) {
+        console.error("Secret write failed for", s.uid, err);
+        failedPlayers.push(s.name);
+      }
+
       if (!isMaf && s.uid !== judgeUid) sealers.push(parseInt(c, 10));
     }
 
-    await Promise.all(secretWrites);
     await baseRef.child("slots").update(slotUpdates);
     await baseRef.child("seal").remove().catch(() => {});
 
@@ -893,10 +905,14 @@ async function startOrResetGame() {
     });
 
     await sysMsg("🎲 تم توزيع الأدوار وبدأ ختم الصلاح (المافيا لا تشارك في ختم الصلاح).");
-    toast("تم توزيع الأدوار وبدء العداد", "ok");
+    if (failedPlayers.length) {
+      toast(`⚠️ تعذر إرسال الدور لـ: ${failedPlayers.join("، ")} (تحقق من قواعد Firebase)`, "err", 7000);
+    } else {
+      toast("تم توزيع الأدوار وبدء العداد", "ok");
+    }
   } catch (e) {
     console.error("startOrResetGame error:", e);
-    toast("فشل توزيع الأدوار: " + (e?.message || e), "err", 7000);
+    toast("فشل بدء القرعة: " + (e?.message || e), "err", 7000);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -1541,7 +1557,7 @@ function openYouthRevenge() {
 }
 
 function showRoleModal() {
-  if (!mySecret) return toast("لم يصلك دورك بعد — تأكد من قواعد Firebase أو أعد القرعة", "err", 4500);
+  if (!mySecret) return toast("لم يصلك دورك بعد — تأكد من نشر قواعد Firebase أو أعد القرعة", "err", 4500);
   const r = ROLES[mySecret.role] || ROLES.citizen;
   document.getElementById("role-art").textContent = r.icon;
   document.getElementById("role-name").textContent = r.title;
