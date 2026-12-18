@@ -257,7 +257,8 @@
       </div>
       <div id="seal-list"></div>
       <div id="sheikh-eval-actions" class="hidden mt-8">
-        <button type="button" class="btn btn-gold" onclick="submitSheikhEvaluation()">✅ تقييم وطرد غير المرتبطين</button>
+        <div id="seal-eval-warn" class="hidden" style="font-size:0.8rem; color:#fde68a; background:rgba(245,158,11,0.16); border:1px solid var(--amber); border-radius:8px; padding:6px 9px; margin-bottom:7px;"></div>
+        <button type="button" class="btn btn-gold" onclick="submitSheikhEvaluation()">✅ اعتماد التقييم والانتقال للنقاش</button>
       </div>
     </div>
 
@@ -688,10 +689,9 @@ async function startSealJudge() {
 }
 
 async function judgeSeal(c, ok) {
-  const roleNow = mySecret?.role;
-  const sheikhNow = isSheikh || roleNow === "sheikh";
+  const sheikhNow = isSheikh || mySecret?.role === "sheikh";
   if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
-  if (!sheikhNow && !isHost) return toast("التقييم لشيخ الصالحين فقط", "err");
+  if (!sheikhNow) return toast("التقييم لشيخ الصالحين فقط", "err");
   try {
     await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(ok);
   } catch (e) {
@@ -700,15 +700,22 @@ async function judgeSeal(c, ok) {
 }
 
 async function submitSheikhEvaluation() {
-  const roleNow = mySecret?.role;
-  const sheikhNow = isSheikh || roleNow === "sheikh";
+  const sheikhNow = isSheikh || mySecret?.role === "sheikh";
   if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
-  if (!sheikhNow && !isHost) return toast("التقييم لشيخ الصالحين فقط", "err");
+  if (!sheikhNow) return toast("التقييم لشيخ الصالحين فقط", "err");
+
+  const queue = toArr(meta.sealQueue).filter(c => slots[c]?.alive);
+  const unevaluated = queue.filter(c => sealData[c]?.ok !== true && sealData[c]?.ok !== false);
+  if (unevaluated.length > 0) {
+    toast(`تنبيه: يوجد ${unevaluated.length} رد لم يُقيَّم بعد (سيُعد غير مرتبط عند الاعتماد)`, "err", 4500);
+    return;
+  }
+
   try {
     await db.ref(`rooms/${roomCode}/meta/sealEvalSignal`).set({ byUid: uid, at: Date.now() });
-    toast("تم إرسال التقييم للمضيف", "ok");
+    toast("تم اعتماد التقييم والانتقال للنقاش", "ok");
   } catch (e) {
-    toast("فشل إرسال التقييم: " + e.message, "err", 4500);
+    toast("فشل اعتماد التقييم: " + e.message, "err", 4500);
   }
 }
 
@@ -719,11 +726,12 @@ async function finishSeal() {
     if (!e?.text) await killCard(c, "لم يرد على ختم الصلاح", "voted", true);
     else if (e.ok !== true) await killCard(c, "لم يرتبط رده بكلمة السر", "voted", true);
   }
+  await metaUpdate({ sealEvalSignal: null });
   if (!(await checkWinner())) await startDiscussion(1, null);
 }
 
 function renderSeal() {
-  const board = document.getElementById("seal-board"), writeBox = document.getElementById("seal-write"), list = document.getElementById("seal-list"), evalAct = document.getElementById("sheikh-eval-actions");
+  const board = document.getElementById("seal-board"), writeBox = document.getElementById("seal-write"), list = document.getElementById("seal-list"), evalAct = document.getElementById("sheikh-eval-actions"), warnEl = document.getElementById("seal-eval-warn");
   if (!meta || !SEAL_PHASES.includes(meta.phase)) { board.classList.add("hidden"); return; }
   board.classList.remove("hidden");
 
@@ -734,8 +742,19 @@ function renderSeal() {
   const canWrite = meta.phase === "seal" && myCard && slots[myCard]?.alive && roleNow && SEAL_WRITER_ROLES.includes(roleNow) && inSealQueue;
   writeBox.classList.toggle("hidden", !canWrite);
 
-  const canEval = (sheikhNow || isHost) && meta.phase === "sealjudge";
+  const canEval = sheikhNow && meta.phase === "sealjudge";
   evalAct.classList.toggle("hidden", !canEval);
+
+  if (canEval && warnEl) {
+    const queue = toArr(meta.sealQueue).filter(c => slots[c]?.alive);
+    const unevaluated = queue.filter(c => sealData[c]?.ok !== true && sealData[c]?.ok !== false);
+    if (unevaluated.length > 0) {
+      warnEl.textContent = `⚠️ تنبيه: تبقّى ${unevaluated.length} رد بدون تقييم. قيّم جميع الردود قبل الاعتماد.`;
+      warnEl.classList.remove("hidden");
+    } else {
+      warnEl.classList.add("hidden");
+    }
+  }
 
   const order = toArr(meta.sealOrder);
   list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">✋ ردود ختم الصلاح (مجهولة بالكامل)</div>` + order.map((c, i) => {
