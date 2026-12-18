@@ -286,6 +286,8 @@ const ROLES = {
   citizen:        { title: "مواطن صالح", icon: "🏠", help: "تعرف الكلمة؛ اكتب ردّك في ختم الصلاح." }
 };
 
+const SEAL_WRITER_ROLES = ["medic", "youth", "citizen"];
+
 const PHASE_LABEL = {
   lobby: "بانتظار اختيار الكروت وبدء القرعة", seal: "ختم الصلاح", sealjudge: "تقييم ردود الصالحين (شيخ الصالحين)",
   discussion: "نقاش", voting: "تصويت أولي", guillotine: "تصويت المقصلة",
@@ -387,7 +389,7 @@ function enterRoom() {
     const isNew = !mySecret || mySecret.dealId !== d.dealId;
     mySecret = d; isSheikh = d.role === "sheikh";
     if (isNew) showRoleModal();
-    updateNightBtn(); renderSeal(); onMetaChange();
+    updateNightBtn(); renderSeal(); if (meta) onMetaChange();
   });
 
   if (!timerId) timerId = setInterval(() => tick(Date.now()), 400);
@@ -571,7 +573,7 @@ async function startOrResetGame() {
       const payload = { dealId, role, card: parseInt(c, 10), secret: isMaf ? null : wordObj.word, isHint: isMaf, partner: isMaf ? (peers.join(" | ") || "عضو المافيا الوحيد") : "" };
       if (role === "sheikh") payload.mafiaCards = Object.fromEntries(Object.entries(deckMap).filter(([, r]) => isMafiaRole(r)).map(([k]) => [k, true]));
       await baseRef.child(`secrets/${s.uid}`).set(payload);
-      if (!isMaf && s.uid !== meta.hostUid) sealers.push(parseInt(c, 10));
+      if (SEAL_WRITER_ROLES.includes(role)) sealers.push(parseInt(c, 10));
     }
     await baseRef.child("slots").update(slotUpdates);
     await baseRef.child("seal").remove().catch(() => {});
@@ -583,7 +585,7 @@ async function startOrResetGame() {
       sealQueue: sealers, sealOrder: shuffle(sealers), turnQueue: [], spokenCards: null,
       activeSpeakerUid: null, speakerEndTime: 0, silencedCard: null, votes: null, lastVotes: null,
       candidates: null, nightState: null, interrogation: null, turnSignal: null, sealEvalSignal: null, warnings: null, summary: null,
-      banner: { id: dealId, icon: "✋", text: "ختم الصلاح", sub: "يكتب الصالحون ردودهم والمافيا لا تشارك" }
+      banner: { id: dealId, icon: "✋", text: "ختم الصلاح", sub: "يكتب الصالحون ردودهم والمافيا والشيخ لا يشاركان" }
     });
     await sysMsg("🎲 تم توزيع الأدوار (المافيا تعرف بعضها).");
   } catch (e) { toast("فشل بدء القرعة: " + e.message, "err", 5000); }
@@ -595,12 +597,14 @@ async function startSealJudge() {
 }
 
 async function judgeSeal(c, ok) {
-  if (!isSheikh || meta?.phase !== "sealjudge") return;
+  const sheikhNow = isSheikh || mySecret?.role === "sheikh";
+  if (!sheikhNow || meta?.phase !== "sealjudge") return;
   await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(ok);
 }
 
 async function submitSheikhEvaluation() {
-  if (!isSheikh || meta?.phase !== "sealjudge") return;
+  const sheikhNow = isSheikh || mySecret?.role === "sheikh";
+  if (!sheikhNow || meta?.phase !== "sealjudge") return;
   await db.ref(`rooms/${roomCode}/meta/sealEvalSignal`).set({ byUid: uid, at: Date.now() });
   toast("تم إرسال التقييم للمضيف", "ok");
 }
@@ -609,8 +613,8 @@ async function finishSeal() {
   for (const c of toArr(meta.sealQueue)) {
     if (!slots[c]?.alive) continue;
     const e = sealData[c];
-    if (!e?.text) await killCard(c, "لم يرد على ختم الصلاح", "voted");
-    else if (e.ok !== true) await killCard(c, "لم يرتبط رده بكلمة السر", "voted");
+    if (!e?.text) await killCard(c, "لم يرد على ختم الصلاح", "voted", true);
+    else if (e.ok !== true) await killCard(c, "لم يرتبط رده بكلمة السر", "voted", true);
   }
   if (!(await checkWinner())) await startDiscussion(1, null);
 }
@@ -619,16 +623,24 @@ function renderSeal() {
   const board = document.getElementById("seal-board"), writeBox = document.getElementById("seal-write"), list = document.getElementById("seal-list"), evalAct = document.getElementById("sheikh-eval-actions");
   if (!meta || !SEAL_PHASES.includes(meta.phase)) { board.classList.add("hidden"); return; }
   board.classList.remove("hidden");
-  writeBox.classList.toggle("hidden", !(meta.phase === "seal" && myCard && slots[myCard]?.alive && mySecret && !isMafiaRole(mySecret.role) && toArr(meta.sealQueue).includes(myCard)));
 
-  const canEval = isSheikh && meta.phase === "sealjudge";
+  const roleNow = mySecret?.role;
+  const sheikhNow = isSheikh || roleNow === "sheikh";
+  const inSealQueue = toArr(meta.sealQueue).includes(myCard);
+
+  const canWrite = meta.phase === "seal" && myCard && slots[myCard]?.alive && roleNow && SEAL_WRITER_ROLES.includes(roleNow) && inSealQueue;
+  writeBox.classList.toggle("hidden", !canWrite);
+
+  const canEval = sheikhNow && meta.phase === "sealjudge";
   evalAct.classList.toggle("hidden", !canEval);
 
-  list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">✋ ردود ختم الصلاح</div>` + toArr(meta.sealOrder).map((c, i) => {
+  const order = toArr(meta.sealOrder);
+  list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">✋ ردود ختم الصلاح (مجهولة بالكامل)</div>` + order.map((c, i) => {
     const e = sealData[c];
+    const badge = e?.ok === true ? `<div style="font-size:0.75rem; color:#34d399;">✓ يرتبط</div>` : e?.ok === false ? `<div style="font-size:0.75rem; color:#f87171;">✗ لا يرتبط</div>` : "";
     const btns = canEval
-      ? `<div style="margin-top:4px;"><button class="seal-btn yes ${e?.ok === true ? "active" : ""}" onclick="judgeSeal(${c},true)">✓ يرتبط</button><button class="seal-btn no ${e?.ok === false ? "active" : ""}" onclick="judgeSeal(${c},false)">✗ لا يرتبط</button></div>`
-      : (e?.ok === true ? `<div style="font-size:0.75rem; color:#34d399;">✓ يرتبط</div>` : e?.ok === false ? `<div style="font-size:0.75rem; color:#f87171;">✗ لا يرتبط</div>` : "");
+      ? `<div style="margin-top:6px;"><button type="button" class="seal-btn yes ${e?.ok === true ? "active" : ""}" onclick="judgeSeal(${c},true)">✓ يرتبط</button><button type="button" class="seal-btn no ${e?.ok === false ? "active" : ""}" onclick="judgeSeal(${c},false)">✗ لا يرتبط</button></div>`
+      : badge;
     return `<div class="msg">رد ${i + 1}: ${e?.text ? esc(e.text) : "<i>لم يصل رد</i>"}${btns}</div>`;
   }).join("");
 }
@@ -769,7 +781,7 @@ function renderInterrogation() {
 
 function renderGrid() {
   if (!meta) return;
-  const grid = document.getElementById("cards-grid"), hideNames = SEAL_PHASES.includes(meta.phase) && !isHost, vMap = meta.votes || {};
+  const grid = document.getElementById("cards-grid"), hideNames = SEAL_PHASES.includes(meta.phase), vMap = meta.votes || {};
   const built = [];
   for (let i = 1; i <= meta.maxPlayers; i++) {
     const s = slots[i], div = document.createElement("button"); div.type = "button"; div.className = "p-card";
@@ -836,7 +848,13 @@ function addChat(m) { if (!m) return; const log = document.getElementById("chat-
 function openWarnModal() { const list = document.getElementById("act-list"); list.innerHTML = ""; document.getElementById("act-title").textContent = "⚠️ إنذار لاعب"; for (const [k, s] of Object.entries(slots)) { if (!s?.uid || !s.alive) continue; const b = document.createElement("button"); b.className = "btn btn-outline"; b.textContent = `#${k} - ${s.name}`; b.onclick = async () => { closeModal("action-modal"); const n = (meta.warnings?.[k] || 0) + 1; await metaUpdate({ [`warnings/${k}`]: n }); if (n >= 2) await kickPlayer(parseInt(k, 10)); }; list.appendChild(b); } showModal("action-modal"); }
 function openKickModal() { const list = document.getElementById("act-list"); list.innerHTML = ""; document.getElementById("act-title").textContent = "🚫 طرد لاعب"; for (const [k, s] of Object.entries(slots)) { if (!s?.uid) continue; const b = document.createElement("button"); b.className = "btn btn-red"; b.textContent = `#${k} - ${s.name}`; b.onclick = async () => { closeModal("action-modal"); await kickPlayer(parseInt(k, 10)); }; list.appendChild(b); } showModal("action-modal"); }
 async function kickPlayer(num) { const s = slots[num]; if (!s?.uid) return; await db.ref(`rooms/${roomCode}/meta/kicked/${s.uid}`).set(true); if (meta.phase !== "lobby" && s.alive) await killCard(num, "طُرد", null); else await db.ref(`rooms/${roomCode}/slots/${num}`).remove(); await checkWinner(); }
-async function killCard(num, reason, cause) { const role = publicDeck?.[num] || "citizen"; await db.ref(`rooms/${roomCode}/slots/${num}`).update({ alive: false, revealedRole: role }); if (cause) await logFlag(cause, num); await sysMsg(`💀 خرج ${slots[num]?.name} (#${num}) — ${reason}.`); }
+async function killCard(num, reason, cause, hideIdentity = false) {
+  const role = publicDeck?.[num] || "citizen";
+  await db.ref(`rooms/${roomCode}/slots/${num}`).update({ alive: false, revealedRole: role });
+  if (cause) await logFlag(cause, num);
+  if (hideIdentity) await sysMsg(`💀 خرج لاعب من ختم الصلاح — ${reason}.`);
+  else await sysMsg(`💀 خرج ${slots[num]?.name} (#${num}) — ${reason}.`);
+}
 const logFlag = (flag, c) => db.ref(`rooms/${roomCode}/secrets/_log/${flag}/${c}`).set(true).catch(() => {});
 
 async function checkWinner() {
