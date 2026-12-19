@@ -193,7 +193,7 @@
 
       <div style="margin-top:10px;">
         <label for="inp-gemini-key" style="font-size:0.76rem; color:var(--muted);">مفتاح Gemini API للبوتات (اختياري — يُحفظ محلياً فقط)</label>
-        <input type="password" id="inp-gemini-key" placeholder="AIza... (اتركه فارغاً للردود الجاهزة)" style="font-size:13px; padding:7px 10px;">
+        <input type="password" id="inp-gemini-key" placeholder="AIza... أو AQ... (اتركه فارغاً للردود الجاهزة)" style="font-size:13px; padding:7px 10px;">
       </div>
 
       <div id="box-create" class="hidden mt-8" style="border-top:1px solid var(--border); padding-top:12px;">
@@ -436,12 +436,11 @@ async function startBotRoom() {
       turnQueue: [], spokenCards: null, votes: null, botVotes: null, lastVotes: null, candidates: null,
       nightState: null, interrogation: null, turnSignal: null, sealEvalSignal: null, banner: null
     });
-    await baseRef.child("slots").set({
-      1: { uid, name, alive: true, revealedRole: null, isBot: false },
-      2: { uid: BOT_PROFILES[0].uid, name: BOT_PROFILES[0].name, alive: true, revealedRole: null, isBot: true },
-      3: { uid: BOT_PROFILES[1].uid, name: BOT_PROFILES[1].name, alive: true, revealedRole: null, isBot: true },
-      4: { uid: BOT_PROFILES[2].uid, name: BOT_PROFILES[2].name, alive: true, revealedRole: null, isBot: true }
-    });
+    await baseRef.child("slots/1").set({ uid, name, alive: true, revealedRole: null, isBot: false });
+    for (let i = 0; i < BOT_PROFILES.length; i++) {
+      const bot = BOT_PROFILES[i];
+      await baseRef.child(`slots/${i + 2}`).set({ uid: bot.uid, name: bot.name, alive: true, revealedRole: null, isBot: true });
+    }
     roomCode = code; myName = name; isHost = true;
     enterRoom();
     setTimeout(() => { if (isHost && meta?.phase === "lobby") startOrResetGame(); }, 600);
@@ -1090,17 +1089,24 @@ function addChat(m) {
 async function askGeminiBot(prompt, fallbackText) {
   const apiKey = (document.getElementById("inp-gemini-key")?.value || localStorage.getItem("zirean_gemini_key") || "").trim();
   if (!apiKey) return fallbackText;
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 120 } })
-    });
-    if (!res.ok) return fallbackText;
-    const data = await res.json();
-    const out = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    return out ? out.replace(/^["']|["']$/g, "").slice(0, 160) : fallbackText;
-  } catch { return fallbackText; }
+  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+  const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 120 } });
+  const attempts = apiKey.startsWith("AQ.")
+    ? [{ url: endpoint, headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey } }]
+    : [
+        { url: endpoint, headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey } },
+        { url: `${endpoint}?key=${encodeURIComponent(apiKey)}`, headers: { "Content-Type": "application/json" } }
+      ];
+  for (const att of attempts) {
+    try {
+      const res = await fetch(att.url, { method: "POST", headers: att.headers, body });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const out = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (out) return out.replace(/^["']|["']$/g, "").slice(0, 160);
+    } catch { /* fallback */ }
+  }
+  return fallbackText;
 }
 
 function getSlotByUid(targetUid) {
@@ -1112,7 +1118,6 @@ async function scheduleBotActions() {
   if (!isHost || !meta?.botMode || meta.gameEnded || !publicDeck) return;
   const deal = meta.dealId || 0;
 
-  // 1) ختم الصلاح للبوتات
   if (meta.phase === "seal") {
     const effSeal = getEffectiveSealData();
     for (const c of toArr(meta.sealQueue)) {
@@ -1136,7 +1141,6 @@ async function scheduleBotActions() {
     }
   }
 
-  // 2) تقييم شيخ الصالحين إذا كان بوتاً
   if (meta.phase === "sealjudge") {
     const sheikhEntry = Object.entries(publicDeck).find(([, r]) => r === "sheikh");
     const sheikhSlot = sheikhEntry ? slots[sheikhEntry[0]] : null;
@@ -1158,7 +1162,6 @@ async function scheduleBotActions() {
     }
   }
 
-  // 3) النقاش للبوت
   if (meta.phase === "discussion" && meta.activeSpeakerUid) {
     const sp = getSlotByUid(meta.activeSpeakerUid);
     if (sp?.slot?.isBot && sp.slot.alive) {
@@ -1178,7 +1181,6 @@ async function scheduleBotActions() {
     }
   }
 
-  // 4) الاستجواب للبوت
   if (meta.phase === "interrogation" && meta.interrogation) {
     const ig = meta.interrogation;
     if (ig.step === "question") {
@@ -1214,7 +1216,6 @@ async function scheduleBotActions() {
     }
   }
 
-  // 5) التصويت للبوتات
   if (VOTE_PHASES.includes(meta.phase)) {
     const vMap = getMergedVotes();
     for (const [cStr, s] of Object.entries(slots)) {
@@ -1236,7 +1237,6 @@ async function scheduleBotActions() {
     }
   }
 
-  // 6) إجراءات الليل للبوتات
   if (meta.phase === "night") {
     const ns = meta.nightState || {};
     for (const [cStr, s] of Object.entries(slots)) {
@@ -1273,7 +1273,6 @@ async function scheduleBotActions() {
     }
   }
 
-  // 7) قرار فتى الصالحين إذا كان بوتاً
   if (meta.phase === "revenge" && !meta.youthRevengePick && !meta.botRevengePick) {
     const ySlot = Object.entries(slots).find(([, s]) => s?.uid === meta.revengeUid);
     if (ySlot?.[1]?.isBot) {
