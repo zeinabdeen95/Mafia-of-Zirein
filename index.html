@@ -439,7 +439,7 @@ function enterRoom() {
     const isNew = !mySecret || mySecret.dealId !== d.dealId;
     mySecret = d; isSheikh = d.role === "sheikh";
     if (isNew) showRoleModal();
-    updateNightBtn(); renderSeal(); if (meta) onMetaChange();
+    updateNightBtn(); renderSeal(); renderHostInfo(); if (meta) onMetaChange();
   });
 
   if (!timerId) timerId = setInterval(() => tick(Date.now()), 400);
@@ -611,7 +611,10 @@ function tick(now) {
     btnEnd.classList.toggle("hidden", meta.activeSpeakerUid !== uid);
   } else if (meta.phaseEndTime && ["seal", "voting", "guillotine", "night", "revenge"].includes(meta.phase)) {
     const left = Math.max(0, Math.ceil((meta.phaseEndTime - now) / 1000));
-    spBanner.classList.remove("hidden"); spLbl.textContent = "الوقت"; spTxt.textContent = `${left}ث`; spWho.textContent = PHASE_LABEL[meta.phase] || meta.phase; btnEnd.classList.add("hidden");
+    spBanner.classList.remove("hidden"); spLbl.textContent = meta.phase === "revenge" ? "انتظار الفتى" : "الوقت";
+    spTxt.textContent = `${left}ث`;
+    spWho.textContent = meta.phase === "revenge" ? "🌱 بانتظار قرار فتى الصالحين (لا يتقدم تلقائياً)" : (PHASE_LABEL[meta.phase] || meta.phase);
+    btnEnd.classList.add("hidden");
   } else spBanner.classList.add("hidden");
 
   updateChatLock();
@@ -625,7 +628,7 @@ function tick(now) {
     else if (meta.phase === "voting" && meta.phaseEndTime && (allAliveVoted() || now >= meta.phaseEndTime)) { busy = true; finishInitialVote().finally(() => { busy = false; }); }
     else if (meta.phase === "guillotine" && meta.phaseEndTime && (allAliveVoted() || now >= meta.phaseEndTime)) { busy = true; finishGuillotine().finally(() => { busy = false; }); }
     else if (meta.phase === "night" && meta.phaseEndTime && (nightComplete() || now >= meta.phaseEndTime)) { busy = true; finishNight().finally(() => { busy = false; }); }
-    else if (meta.phase === "revenge" && (meta.youthRevengePick || (meta.phaseEndTime && now >= meta.phaseEndTime))) { busy = true; resolveRevenge().finally(() => { busy = false; }); }
+    else if (meta.phase === "revenge" && meta.youthRevengePick) { busy = true; resolveRevenge().finally(() => { busy = false; }); }
   }
 }
 
@@ -648,7 +651,12 @@ async function forceAdvancePhase() {
     else if (p === "guillotine") await finishGuillotine();
     else if (p === "night") await finishNight();
     else if (p === "interrogation") await finishInterrogationToVoting();
-    else if (p === "revenge") await resolveRevenge();
+    else if (p === "revenge") {
+      if (meta.phaseEndTime && Date.now() < meta.phaseEndTime) {
+        return toast("انتظر انتهاء وقت فتى الصالحين أولاً", "err");
+      }
+      await resolveRevenge();
+    }
   } finally { busy = false; }
 }
 
@@ -734,7 +742,7 @@ async function judgeSeal(c, ok) {
   if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
   if (!sheikhNow) return toast("التقييم لشيخ الصالحين فقط", "err");
   try {
-    await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(ok);
+    await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(Boolean(ok));
   } catch (e) {
     toast("رفضت القواعد التقييم: " + e.message, "err", 4500);
   }
@@ -761,12 +769,21 @@ async function submitSheikhEvaluation() {
 }
 
 async function finishSeal() {
+  const snap = await db.ref(`rooms/${roomCode}/seal`).once("value").catch(() => null);
+  const latestSeal = snap?.val() || sealData || {};
   const expelled = [];
+
   for (const c of toArr(meta.sealQueue)) {
     if (!slots[c]?.alive) continue;
-    const e = sealData[c];
-    if (!e?.text) { await killCard(c, "لم يرد على ختم الصلاح", "voted", true); expelled.push(`#${c} (لم يرد)`); }
-    else if (e.ok !== true) { await killCard(c, "لم يرتبط رده بكلمة السر", "voted", true); expelled.push(`#${c} (غير مرتبط)`); }
+    const e = latestSeal[c];
+    const isOk = e?.ok === true || e?.ok === "true";
+    if (!e?.text) {
+      await killCard(c, "لم يرد على ختم الصلاح", "voted", true);
+      expelled.push(`#${c} (لم يرد)`);
+    } else if (!isOk) {
+      await killCard(c, "لم يرتبط رده بكلمة السر", "voted", true);
+      expelled.push(`#${c} (غير مرتبط)`);
+    }
   }
   await sysMsg(expelled.length ? `✅ اعتمد شيخ الصالحين التقييم — تم إقصاء: ${expelled.join("، ")}.` : "✅ اعتمد شيخ الصالحين التقييم — لم يتم إقصاء أحد.");
   await metaUpdate({ sealEvalSignal: null });
@@ -1240,7 +1257,17 @@ function showSummary() {
   showModal("summary-modal");
 }
 
-function renderHostInfo() { const b = document.getElementById("host-info"); if (!isHost || !meta || meta.phase === "lobby") { b.classList.add("hidden"); return; } b.classList.remove("hidden"); b.innerHTML = `👑 الكلمة: <b>${esc(judgeWord?.word || "—")}</b>`; }
+function renderHostInfo() {
+  const b = document.getElementById("host-info");
+  if (!isHost || !meta || meta.phase === "lobby") { b.classList.add("hidden"); return; }
+  b.classList.remove("hidden");
+  const hostIsMafia = mySecret?.role ? isMafiaRole(mySecret.role) : false;
+  if (hostIsMafia) {
+    b.innerHTML = `👑 لوحة المضيف — <b>أنت مافيا (الكلمة السرية مخفية عنك)</b>`;
+  } else {
+    b.innerHTML = `👑 الكلمة: <b>${esc(judgeWord?.word || "—")}</b>`;
+  }
+}
 </script>
 </body>
 </html>
