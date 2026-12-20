@@ -325,7 +325,7 @@ const ROLES = {
   mafia_sniper:   { title: "مافيا قناص", icon: "🎯", help: "تختار ليلاً ضحية الاغتيال." },
   mafia_silencer: { title: "المافيا ملك الصمت", icon: "🤐", help: "تختار ليلاً لاعباً لإسكاته في النقاش التالي." },
   mafia:          { title: "مافيا", icon: "🎩", help: "لا تعرف الكلمة؛ تشارك في النقاش والاستجواب والتصويت." },
-  sheikh:         { title: "شيخ الصالحين", icon: "✨", help: "تقيّم ردود الصالحين في ختم الصلاح وتستفهم ليلاً." },
+  sheikh:         { title: "شيخ الصالحين", icon: "✨", help: "تشارك بردّك في ختم الصلاح، وتقيّم ردود الصالحين، وتستفهم ليلاً." },
   medic:          { title: "المسعف", icon: "✚", help: "تحمي لاعباً كل ليلة من الاغتيال." },
   youth:          { title: "فتى الصالحين", icon: "🌱", help: "إذا خرجت تختار لاعباً يخرج معك." },
   citizen:        { title: "مواطن صالح", icon: "🏠", help: "تعرف الكلمة؛ اكتب ردّك في ختم الصلاح." }
@@ -334,7 +334,7 @@ const ROLES = {
 const ORDINALS = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"];
 const ordinalAr = n => ORDINALS[n - 1] || `رقم ${n}`;
 
-const SEAL_WRITER_ROLES = ["medic", "youth", "citizen"];
+const SEAL_WRITER_ROLES = ["sheikh", "medic", "youth", "citizen"];
 
 const PHASE_LABEL = {
   lobby: "بانتظار اختيار الكروت وبدء القرعة", seal: "ختم الصلاح", sealjudge: "تقييم ردود الصالحين (شيخ الصالحين)",
@@ -725,7 +725,7 @@ async function startOrResetGame() {
       sealQueue: sealers, sealOrder: shuffle(sealers), turnQueue: [], spokenCards: null,
       activeSpeakerUid: null, speakerEndTime: 0, silencedCard: null, votes: null, lastVotes: null,
       candidates: null, nightState: null, interrogation: null, turnSignal: null, sealEvalSignal: null, warnings: null, summary: null,
-      banner: { id: dealId, icon: "✋", text: "ختم الصلاح", sub: "يكتب الصالحون ردودهم والمافيا والشيخ لا يشاركان" }
+      banner: { id: dealId, icon: "✋", text: "ختم الصلاح", sub: "يكتب الصالحون (بمن فيهم الشيخ) ردودهم والمافيا لا تشارك" }
     });
     await sysMsg(`🎲 بدأت الجولة ${currentRoundNum} — مرحلة ختم الصلاح.`);
   } catch (e) { toast("فشل بدء القرعة: " + e.message, "err", 5000); }
