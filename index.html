@@ -69,7 +69,7 @@
     .timer-box.low { border-color: var(--red); color: #fca5a5; }
     .timer-label { font-family: 'Tajawal', sans-serif; font-size: 0.68rem; color: var(--muted); display: block; }
 
-    .p-card { background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 12px; padding: 8px 5px; min-height: 132px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; position: relative; cursor: pointer; font: inherit; color: inherit; }
+    .p-card { background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 12px; padding: 8px 5px; min-height: 142px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; position: relative; cursor: pointer; font: inherit; color: inherit; }
     .p-card.free { border-style: dashed; background: rgba(16, 25, 46, 0.55); }
     .p-card.picked { border-color: var(--gold-light); box-shadow: 0 0 12px rgba(212,175,55,0.35); }
     .p-card.speaking { border-color: var(--green); box-shadow: 0 0 14px rgba(16,185,129,0.45); }
@@ -77,7 +77,20 @@
     .p-num { position: absolute; top: 5px; right: 7px; font-family: 'Cinzel', serif; font-size: 0.74rem; font-weight: 900; color: var(--gold); }
     .p-warn { position: absolute; top: 4px; left: 6px; font-size: 0.72rem; background: rgba(245,158,11,0.22); border: 1px solid var(--amber); color: #fde68a; border-radius: 6px; padding: 0 4px; font-weight: 800; }
     .p-score { position: absolute; bottom: 4px; left: 6px; font-size: 0.68rem; color: var(--gold-light); font-weight: 800; }
-    .p-icon { width: 40px; height: 40px; border-radius: 50%; background: #080d1a; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; margin-top: 10px; }
+    .p-votes-chip {
+      position: absolute; bottom: 4px; right: 6px;
+      background: rgba(245, 158, 11, 0.22); border: 1px solid var(--amber);
+      color: #fde68a; border-radius: 99px; padding: 1px 6px;
+      font-size: 0.68rem; font-weight: 800; cursor: pointer;
+    }
+    .p-votes-chip:hover { background: rgba(245, 158, 11, 0.38); }
+    .p-voters-inline {
+      width: 100%; font-size: 0.66rem; color: #fde68a;
+      background: rgba(0, 0, 0, 0.35); border-radius: 6px;
+      padding: 2px 4px; margin-top: 2px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .p-icon { width: 38px; height: 38px; border-radius: 50%; background: #080d1a; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; margin-top: 10px; }
     .p-name { font-size: 0.8rem; font-weight: 700; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .p-out-role { color: #f87171; font-size: 0.7rem; font-weight: 900; }
 
@@ -97,6 +110,16 @@
     .sum-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; margin-top: 6px; white-space: nowrap; }
     .sum-table th, .sum-table td { border: 1px solid var(--border); padding: 5px 6px; text-align: center; }
     .sum-table th { background: var(--surface-2); color: var(--gold-light); font-size: 0.72rem; }
+
+    .rules-body h4 { color: var(--gold-light); font-family: 'Reem Kufi', sans-serif; font-size: 0.96rem; margin: 10px 0 4px; }
+    .rules-body ul, .rules-body ol { padding-right: 18px; font-size: 0.84rem; color: var(--parchment); line-height: 1.75; }
+    .rules-body p { font-size: 0.85rem; color: var(--muted); line-height: 1.65; }
+
+    .voter-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 99px; padding: 4px 10px; font-size: 0.82rem; font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -107,6 +130,55 @@
     <div id="banner-icon" style="font-size:3rem; margin-bottom:10px;">🌙</div>
     <div id="banner-text" class="font-kufi" style="font-size:1.85rem; color:var(--gold-light); font-weight:700;"></div>
     <div id="banner-sub" style="font-size:0.95rem; color:var(--muted); margin-top:10px;"></div>
+  </div>
+</div>
+
+<div id="voters-modal" class="modal" onclick="if(event.target===this) closeModal('voters-modal')">
+  <div class="card-box" style="width:100%; max-width:340px; border:2px solid var(--amber); margin:0;">
+    <h3 id="voters-title" class="font-kufi" style="color:var(--gold-light); font-size:1.1rem; margin-bottom:4px;">🗳️ المصوّتون</h3>
+    <p id="voters-sub" style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;"></p>
+    <div id="voters-list" style="display:flex; flex-wrap:wrap; gap:6px; min-height:36px;"></div>
+    <button type="button" class="btn btn-outline mt-8" onclick="closeModal('voters-modal')">إغلاق</button>
+  </div>
+</div>
+
+<div id="rules-modal" class="modal">
+  <div class="card-box rules-body" style="width:100%; max-width:440px; border:2px solid var(--gold); margin:0; max-height:90vh; overflow-y:auto;">
+    <h3 class="font-kufi" style="color:var(--gold-light); text-align:center; font-size:1.25rem; margin-bottom:6px;">📖 دليل MAFIA of ZIREAN</h3>
+    <p style="text-align:center; margin-bottom:8px;">لعبة جماعية حول <b>كلمة سرية</b> تعتمد على الاستنتاج، الملاحظة، وسرعة البديهة. <b>الصالحون</b> يعرفون الكلمة، و<b>المافيا</b> لا تعرفها.</p>
+
+    <h4>⚖️ قواعد النقاش والانضباط</h4>
+    <ul>
+      <li><b>ممنوع الاتهام في النقاش نهائياً</b> (حتى لو كان مبنياً على استنتاج) ولا توجد جولة دفاع عن النفس.</li>
+      <li><b>الاستنتاج ← تصويت</b>، و<b>الشك ← استجواب</b>.</li>
+      <li><b>صلاحية المضيف:</b> إنذار أو طرد عند الخروج عن النظام (اتهام، دفاع عن النفس، جدال). وإذا كان المضيف مافيا تبقى الكلمة مخفية عنه.</li>
+    </ul>
+
+    <h4>🎭 الأدوار</h4>
+    <ul>
+      <li><b>الصالحون:</b> <b>مواطن 🏠</b> (رد في ختم الصلاح)، <b>شيخ ✨</b> (رد مجهول + تقييم الردود + استعلام ليلي)، <b>مسعف ✚</b> (حماية ليلية)، <b>فتى 🌱</b> (يختار مرافقاً عند خروجه؛ وتتوقف اللعبة حتى يختار أو ينقل المضيف بعد انتهاء الوقت).</li>
+      <li><b>المافيا:</b> <b>قناص 🎯</b> (اغتيال)، <b>ملك الصمت 🤐</b> (إسكات)، <b>مافيا 🎩</b> (تمويه وتحليل).</li>
+    </ul>
+
+    <h4>🔄 تسلسل الجولة</h4>
+    <ol>
+      <li><b>ختم الصلاح ✋:</b> ردود مجهولة من الصالحين (بمن فيهم الشيخ)؛ المافيا لا تكتب.</li>
+      <li><b>تقييم الشيخ ✨:</b> «يرتبط» أو «لا يرتبط» واستبعاد غير المرتبط/المتأخر.</li>
+      <li><b>النقاش 💬:</b> حديث بالترتيب (الأسماء مخفية) مع احترام الإسكات ومنع الاتهام.</li>
+      <li><b>التصويت والمقصلة 🗳️/🪓:</b> إقصاء الأعلى أصواتاً، ثم مقصلة عند التعادل؛ و<b>قرار الفتى</b> إن خرج.</li>
+      <li><b>الليل 🌙:</b> تنفيذ القدرات الليلية.</li>
+      <li><b>الاستجواب 🎤:</b> سؤال لمُجيب محدد لاختبار الاتساق، ثم التصويت.</li>
+    </ol>
+
+    <h4>⭐ النقاط التراكمية والفوز</h4>
+    <ul>
+      <li><b>تصويت الصالح:</b> إخراج مافيا <b>(+2)</b>، إخراج صالح <b>(-2)</b>.</li>
+      <li><b>فتى الصالحين:</b> مافيا <b>(+3)</b>، صالح <b>(-3)</b>.</li>
+      <li><b>الليل:</b> كشف الشيخ لمافيا <b>(+2)</b>، إسعاف ناجح <b>(+3)</b>، قنص ناجح <b>(+3)</b>.</li>
+      <li><b>الفوز:</b> <b>(+5)</b>؛ يفوز الصالحون بإقصاء كل المافيا، وتفوز المافيا إذا صار غير المافيا ≤ المافيا الأصلي أو انتهى الوقت.</li>
+    </ul>
+
+    <button type="button" class="btn btn-gold mt-8" onclick="closeModal('rules-modal')">إغلاق التعليمات</button>
   </div>
 </div>
 
@@ -205,7 +277,7 @@
     <div class="home-hero">
       <div class="boss-frame"><div class="crown">🎩</div><div class="tag">زعيم المافيا</div></div>
       <h1 class="brand-title">MAFIA of ZIREAN</h1>
-      <div class="font-kufi" style="color:var(--muted); font-size:0.92rem;">لعبة مافيا الكلمة السرية</div>
+      <div class="font-kufi" style="color:var(--muted); font-size:0.92rem;">لعبة الاستنتاج والملاحظة حول الكلمة السرية</div>
     </div>
     <div class="card-box">
       <div style="margin-bottom:12px;"><label for="inp-name">اسمك</label><input type="text" id="inp-name" placeholder="اكتب اسمك..." maxlength="18"></div>
@@ -213,6 +285,7 @@
         <button type="button" class="btn btn-gold" onclick="toggleStartBox('create')">👑 إنشاء غرفة</button>
         <button type="button" class="btn btn-outline" onclick="toggleStartBox('join')">🎭 دخول غرفة</button>
       </div>
+      <button type="button" class="btn btn-outline mt-8" onclick="showModal('rules-modal')">📖 تعليمات اللعبة</button>
       <div id="box-create" class="hidden mt-8" style="border-top:1px solid var(--border); padding-top:12px;">
         <div class="grid-2">
           <div><label for="cfg-max">اللاعبون (4-20)</label><input type="number" id="cfg-max" value="5" min="4" max="20"></div>
@@ -282,6 +355,7 @@
 
     <div id="player-bar" class="row hidden" style="margin-bottom:10px;">
       <button type="button" id="btn-role" class="btn btn-gold btn-sm" style="flex:1;" onclick="showRoleModal()">👁️ عرض دوري</button>
+      <button type="button" id="btn-rules" class="btn btn-outline btn-sm" style="flex:0.8;" onclick="showModal('rules-modal')">📖 الدليل</button>
       <button type="button" id="btn-night" class="btn btn-red btn-sm hidden" style="flex:1;" onclick="openNightModal()">🌙 إجراء الليل</button>
       <button type="button" id="btn-summary" class="btn btn-outline btn-sm hidden" style="flex:1;" onclick="showSummary()">📊 ملخص الجيم</button>
     </div>
@@ -1028,20 +1102,68 @@ function renderInterrogation() {
   p.innerHTML = html;
 }
 
+function buildVotesByCard(vMap) {
+  const map = {};
+  for (const [voterUid, targetCard] of Object.entries(vMap || {})) {
+    const c = parseInt(targetCard, 10);
+    if (!c) continue;
+    const slotEntry = Object.entries(slots).find(([, s]) => s?.uid === voterUid);
+    const voterCard = slotEntry ? parseInt(slotEntry[0], 10) : null;
+    const voterName = slotEntry?.[1]?.name || "لاعب";
+    if (!map[c]) map[c] = [];
+    map[c].push({ uid: voterUid, card: voterCard, name: voterName });
+  }
+  return map;
+}
+
+function openVotersModal(targetCard, voters) {
+  const hideNames = SEAL_PHASES.includes(meta?.phase);
+  const targetName = hideNames ? "لاعب" : (slots[targetCard]?.name || "لاعب");
+  document.getElementById("voters-title").textContent = `🗳️ المصوّتون على #${targetCard}`;
+  document.getElementById("voters-sub").textContent = `الهدف: ${targetName} (${voters.length} صوت)`;
+  const list = document.getElementById("voters-list");
+  if (!voters.length) {
+    list.innerHTML = `<span style="font-size:0.84rem; color:var(--muted);">لا توجد أصوات بعد.</span>`;
+  } else {
+    list.innerHTML = voters.map(v => `<span class="voter-pill">${v.card ? `#${v.card} · ` : ""}${esc(hideNames ? "لاعب" : v.name)}</span>`).join("");
+  }
+  showModal("voters-modal");
+}
+
 function renderGrid() {
   if (!meta) return;
-  const grid = document.getElementById("cards-grid"), hideNames = SEAL_PHASES.includes(meta.phase), vMap = meta.votes || {};
+  const grid = document.getElementById("cards-grid"), hideNames = SEAL_PHASES.includes(meta.phase);
+  const showLiveVotes = VOTE_PHASES.includes(meta.phase) || meta.phase === "game_over";
+  const vMap = VOTE_PHASES.includes(meta.phase) ? (meta.votes || {}) : (meta.lastVotes || {});
+  const votesByCard = showLiveVotes ? buildVotesByCard(vMap) : {};
   const built = [];
+
   for (let i = 1; i <= meta.maxPlayers; i++) {
     const s = slots[i], div = document.createElement("button"); div.type = "button"; div.className = "p-card";
-    if (!s?.uid) { div.classList.add("free"); div.innerHTML = `<span class="p-num">#${i}</span><div style="font-size:1.3rem;">🃏</div><div class="p-name" style="color:var(--muted);">متاح</div>`; div.onclick = () => pickCard(i); }
-    else {
+    if (!s?.uid) {
+      div.classList.add("free");
+      div.innerHTML = `<span class="p-num">#${i}</span><div style="font-size:1.3rem;">🃏</div><div class="p-name" style="color:var(--muted);">متاح</div>`;
+      div.onclick = () => pickCard(i);
+    } else {
       if (!s.alive) div.classList.add("out");
       if (meta.activeSpeakerUid === s.uid) div.classList.add("speaking");
-      if (vMap[uid] === i) div.classList.add("picked");
+      if (VOTE_PHASES.includes(meta.phase) && vMap[uid] === i) div.classList.add("picked");
       const rObj = (!s.alive && s.revealedRole) ? ROLES[s.revealedRole] : null, warn = meta.warnings?.[i] || 0, pts = scores[s.uid]?.points ?? 0;
-      div.innerHTML = `<span class="p-num">#${i}</span>${warn ? `<span class="p-warn">⚠️ ${warn}</span>` : ""}<span class="p-score">${pts} ن</span><div class="p-icon">${rObj ? rObj.icon : "🎭"}</div><div class="p-name">${hideNames ? "لاعب" : esc(s.name)}</div>${rObj ? `<div class="p-out-role">OUT • ${rObj.title}</div>` : ""}`;
-      div.onclick = () => onCardClick(i, s);
+      const voters = votesByCard[i] || [];
+      const votersSummary = voters.length ? voters.map(v => v.card ? `#${v.card}` : esc(hideNames ? "لاعب" : v.name)).join("، ") : "";
+      const voteChip = voters.length ? `<span class="p-votes-chip" title="عرض أسماء المصوّتين">🗳️ ${voters.length}</span>` : "";
+      const inlineVoters = voters.length ? `<div class="p-voters-inline">🗳️ ${esc(votersSummary)}</div>` : "";
+
+      div.innerHTML = `<span class="p-num">#${i}</span>${warn ? `<span class="p-warn">⚠️ ${warn}</span>` : ""}<span class="p-score">${pts} ن</span>${voteChip}<div class="p-icon">${rObj ? rObj.icon : "🎭"}</div><div class="p-name">${hideNames ? "لاعب" : esc(s.name)}</div>${inlineVoters}${rObj ? `<div class="p-out-role">OUT • ${rObj.title}</div>` : ""}`;
+
+      const chipEl = div.querySelector(".p-votes-chip");
+      if (chipEl) {
+        chipEl.addEventListener("click", ev => {
+          ev.stopPropagation();
+          openVotersModal(i, voters);
+        });
+      }
+      div.onclick = () => onCardClick(i, s, voters);
     }
     built.push(div);
   }
@@ -1049,8 +1171,16 @@ function renderGrid() {
 }
 
 async function pickCard(num) { if (myCard) return; await db.ref(`rooms/${roomCode}/slots/${num}`).transaction(curr => curr?.uid ? undefined : ({ uid, name: myName, alive: true, revealedRole: null })); }
-async function onCardClick(num, slot) {
-  if (!meta || meta.gameEnded || !VOTE_PHASES.includes(meta.phase) || !myCard || !slots[myCard]?.alive || num === myCard || !slot.alive) return;
+async function onCardClick(num, slot, voters = []) {
+  if (!meta || meta.gameEnded) return;
+  if (!VOTE_PHASES.includes(meta.phase)) {
+    if (voters.length) openVotersModal(num, voters);
+    return;
+  }
+  if (!myCard || !slots[myCard]?.alive || num === myCard || !slot.alive) {
+    if (voters.length) openVotersModal(num, voters);
+    return;
+  }
   if (meta.phase === "guillotine" && !meta.candidates?.[num]) return;
   await db.ref(`rooms/${roomCode}/meta/votes/${uid}`).set(num); toast(`صوّتّ على #${num}`, "ok");
 }
