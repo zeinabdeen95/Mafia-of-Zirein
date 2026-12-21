@@ -77,26 +77,16 @@
     .p-num { position: absolute; top: 5px; right: 7px; font-family: 'Cinzel', serif; font-size: 0.74rem; font-weight: 900; color: var(--gold); }
     .p-warn { position: absolute; top: 4px; left: 6px; font-size: 0.72rem; background: rgba(245,158,11,0.22); border: 1px solid var(--amber); color: #fde68a; border-radius: 6px; padding: 0 4px; font-weight: 800; }
     .p-score { position: absolute; bottom: 4px; left: 6px; font-size: 0.68rem; color: var(--gold-light); font-weight: 800; }
-    .p-votes-chip {
-      position: absolute; bottom: 4px; right: 6px;
-      background: rgba(245, 158, 11, 0.22); border: 1px solid var(--amber);
-      color: #fde68a; border-radius: 99px; padding: 1px 6px;
-      font-size: 0.68rem; font-weight: 800; cursor: pointer;
-    }
-    .p-votes-chip:hover { background: rgba(245, 158, 11, 0.38); }
-    .p-voters-inline {
-      width: 100%; font-size: 0.66rem; color: #fde68a;
-      background: rgba(0, 0, 0, 0.35); border-radius: 6px;
-      padding: 2px 4px; margin-top: 2px;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
+    .p-votes-chip { position: absolute; bottom: 4px; right: 6px; background: rgba(245, 158, 11, 0.22); border: 1px solid var(--amber); color: #fde68a; border-radius: 99px; padding: 1px 6px; font-size: 0.68rem; font-weight: 800; cursor: pointer; }
+    .p-voters-inline { width: 100%; font-size: 0.66rem; color: #fde68a; background: rgba(0, 0, 0, 0.35); border-radius: 6px; padding: 2px 4px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .p-icon { width: 38px; height: 38px; border-radius: 50%; background: #080d1a; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; margin-top: 10px; }
     .p-name { font-size: 0.8rem; font-weight: 700; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .p-out-role { color: #f87171; font-size: 0.7rem; font-weight: 900; }
 
-    .chat-log { background: #080d1a; border: 1px solid var(--border); border-radius: 10px; height: 220px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px; }
+    .chat-log { background: #080d1a; border: 1px solid var(--border); border-radius: 10px; height: 210px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px; }
     .msg { background: var(--surface); padding: 7px 10px; border-radius: 8px; border-right: 3px solid var(--gold); font-size: 0.86rem; white-space: pre-line; }
     .msg.sys { border-right-color: var(--cyan); background: rgba(6,182,212,0.1); color: #bae6fd; font-weight: 700; }
+    .msg.mafia-msg { border-right-color: var(--red); background: rgba(153,27,27,0.18); }
     .msg-meta { font-size: 0.74rem; color: var(--gold-light); font-weight: 700; margin-bottom: 2px; }
 
     .modal { position: fixed; inset: 0; background: rgba(4, 7, 15, 0.88); z-index: 8000; display: none; align-items: center; justify-content: center; padding: 16px; }
@@ -114,12 +104,7 @@
     .rules-body h4 { color: var(--gold-light); font-family: 'Reem Kufi', sans-serif; font-size: 0.96rem; margin: 10px 0 4px; }
     .rules-body ul, .rules-body ol { padding-right: 18px; font-size: 0.84rem; color: var(--parchment); line-height: 1.75; }
     .rules-body p { font-size: 0.85rem; color: var(--muted); line-height: 1.65; }
-
-    .voter-pill {
-      display: inline-flex; align-items: center; gap: 4px;
-      background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 99px; padding: 4px 10px; font-size: 0.82rem; font-weight: 700;
-    }
+    .voter-pill { display: inline-flex; align-items: center; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 99px; padding: 4px 10px; font-size: 0.82rem; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -149,33 +134,22 @@
 
     <h4>⚖️ قواعد النقاش والانضباط</h4>
     <ul>
-      <li><b>ممنوع الاتهام في النقاش نهائياً</b> (حتى لو كان مبنياً على استنتاج) ولا توجد جولة دفاع عن النفس.</li>
+      <li><b>ممنوع الاتهام في النقاش نهائياً</b> ولا توجد جولة دفاع عن النفس.</li>
       <li><b>الاستنتاج ← تصويت</b>، و<b>الشك ← استجواب</b>.</li>
-      <li><b>صلاحية المضيف:</b> إنذار أو طرد عند الخروج عن النظام (اتهام، دفاع عن النفس، جدال). وإذا كان المضيف مافيا تبقى الكلمة مخفية عنه.</li>
+      <li><b>صلاحية المضيف:</b> إنذار أو طرد عند الخروج عن النظام. المطرود لا يدخل النقاش ولا دردشة المافيا.</li>
     </ul>
 
-    <h4>🎭 الأدوار</h4>
+    <h4>🕵️ دردشة المافيا وتخمين الكلمة</h4>
     <ul>
-      <li><b>الصالحون:</b> <b>مواطن 🏠</b> (رد في ختم الصلاح)، <b>شيخ ✨</b> (رد مجهول + تقييم الردود + استعلام ليلي)، <b>مسعف ✚</b> (حماية ليلية)، <b>فتى 🌱</b> (يختار مرافقاً عند خروجه؛ وتتوقف اللعبة حتى يختار أو ينقل المضيف بعد انتهاء الوقت).</li>
-      <li><b>المافيا:</b> <b>قناص 🎯</b> (اغتيال)، <b>ملك الصمت 🤐</b> (إسكات)، <b>مافيا 🎩</b> (تمويه وتحليل).</li>
+      <li>دردشة سرية للمافيا الأحياء فقط (وتُفتح في فرصة ما بعد الخسارة لغير المطرودين).</li>
+      <li>فرصة تخمين واحدة مشتركة: توقف اللعبة لمدة «وقت الحديث» وتُعرض مجهولة في العام.</li>
+      <li>تحكيم الشيخ (مهلة = وقت الحديث) ثم الفتى (مهلة = وقت الحديث) ثم يُعتبر صحيحاً تلقائياً.</li>
+      <li>نقاط التخمين: قبل الليل 1 <b>(+3)</b>، قبل الليل 2 <b>(+2)</b>، قبل الليل 3 <b>(+1)</b>، بعده <b>(0)</b>.</li>
     </ul>
-
-    <h4>🔄 تسلسل الجولة</h4>
-    <ol>
-      <li><b>ختم الصلاح ✋:</b> ردود مجهولة من الصالحين (بمن فيهم الشيخ)؛ المافيا لا تكتب.</li>
-      <li><b>تقييم الشيخ ✨:</b> «يرتبط» أو «لا يرتبط» واستبعاد غير المرتبط/المتأخر.</li>
-      <li><b>النقاش 💬:</b> حديث بالترتيب (الأسماء مخفية) مع احترام الإسكات ومنع الاتهام.</li>
-      <li><b>التصويت والمقصلة 🗳️/🪓:</b> إقصاء الأعلى أصواتاً، ثم مقصلة عند التعادل؛ و<b>قرار الفتى</b> إن خرج.</li>
-      <li><b>الليل 🌙:</b> تنفيذ القدرات الليلية.</li>
-      <li><b>الاستجواب 🎤:</b> سؤال لمُجيب محدد لاختبار الاتساق، ثم التصويت.</li>
-    </ol>
 
     <h4>⭐ النقاط التراكمية والفوز</h4>
     <ul>
-      <li><b>تصويت الصالح:</b> إخراج مافيا <b>(+2)</b>، إخراج صالح <b>(-2)</b>.</li>
-      <li><b>فتى الصالحين:</b> مافيا <b>(+3)</b>، صالح <b>(-3)</b>.</li>
-      <li><b>الليل:</b> كشف الشيخ لمافيا <b>(+2)</b>، إسعاف ناجح <b>(+3)</b>، قنص ناجح <b>(+3)</b>.</li>
-      <li><b>الفوز:</b> <b>(+5)</b>؛ يفوز الصالحون بإقصاء كل المافيا، وتفوز المافيا إذا صار غير المافيا ≤ المافيا الأصلي أو انتهى الوقت.</li>
+      <li>تصويت الصالح: مافيا <b>(+2)</b> / صالح <b>(-2)</b> · فتى الصالحين: <b>(±3)</b> · الليل: <b>(+2/+3)</b> · الفوز: <b>(+5)</b>.</li>
     </ul>
 
     <button type="button" class="btn btn-gold mt-8" onclick="closeModal('rules-modal')">إغلاق التعليمات</button>
@@ -214,30 +188,15 @@
       <div id="sum-word" class="font-kufi" style="font-size:1.3rem; font-weight:700;">---</div>
     </div>
 
-    <div style="font-size:0.74rem; color:var(--muted); background:rgba(0,0,0,0.28); border:1px dashed var(--border); border-radius:8px; padding:7px 9px; margin-bottom:10px; line-height:1.7;">
-      <b>دليل الرموز:</b>
-      # الرقم · ⭐ النقاط · 🔄 الجولة/الجولات · 🏆 الفوز · 🗳️💀 إقصاء بالتصويت · 🎯+ قنص ناجح · ✚+ إسعاف ناجح ·
-      🌱+ مرافقة فتى (مافيا +3) · 🌱- مرافقة فتى (صالح -3) · 👍🗳️ تصويت إيجابي · 👎🗳️ تصويت سلبي · ✨+ كشف الشيخ لمافيا (+2)
-    </div>
+    <div class="font-kufi" style="color:var(--gold-light); font-size:0.95rem; margin-bottom:6px;">🎭 كشف الأدوار</div>
+    <div id="sum-roles" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
 
     <div class="font-kufi" style="color:var(--gold-light); font-size:0.98rem; margin-top:8px;">🎮 نقاط الجيم الحالي</div>
     <div class="sum-scroll">
       <table class="sum-table">
         <thead>
           <tr>
-            <th title="اسم اللاعب">الاسم</th>
-            <th title="رقم الكرت">#</th>
-            <th title="نقاط هذا الجيم">⭐</th>
-            <th title="رقم الجولة الحالي">🔄</th>
-            <th title="عدد مرات الفوز">🏆</th>
-            <th title="عدد مرات الإقصاء بالتصويت">🗳️💀</th>
-            <th title="عدد مرات القنص الناجح">🎯+</th>
-            <th title="عدد مرات الإسعاف الناجح">✚+</th>
-            <th title="مرافقة فتى الصالحين: إخراج مافيا (+3)">🌱+</th>
-            <th title="مرافقة فتى الصالحين: إخراج صالح (-3)">🌱-</th>
-            <th title="تصويت صالح أدى لإخراج مافيا">👍🗳️</th>
-            <th title="تصويت صالح أدى لإخراج صالح">👎🗳️</th>
-            <th title="استعلام شيخ الصالحين كشف مافيا (+2)">✨+</th>
+            <th>الاسم</th><th>#</th><th>⭐</th><th>🔄</th><th>🏆</th><th>🗳️💀</th><th>🎯+</th><th>✚+</th><th>🌱+</th><th>🌱-</th><th>👍🗳️</th><th>👎🗳️</th><th>✨+</th>
           </tr>
         </thead>
         <tbody id="sum-body"></tbody>
@@ -249,19 +208,7 @@
       <table class="sum-table">
         <thead>
           <tr>
-            <th title="اسم اللاعب">الاسم</th>
-            <th title="آخر رقم كرت">#</th>
-            <th title="النقاط التراكمية">⭐</th>
-            <th title="عدد الجولات في الغرفة">🔄</th>
-            <th title="عدد مرات الفوز">🏆</th>
-            <th title="عدد مرات الإقصاء بالتصويت">🗳️💀</th>
-            <th title="عدد مرات القنص الناجح">🎯+</th>
-            <th title="عدد مرات الإسعاف الناجح">✚+</th>
-            <th title="مرافقة فتى الصالحين: إخراج مافيا (+3)">🌱+</th>
-            <th title="مرافقة فتى الصالحين: إخراج صالح (-3)">🌱-</th>
-            <th title="تصويت صالح أدى لإخراج مافيا">👍🗳️</th>
-            <th title="تصويت صالح أدى لإخراج صالح">👎🗳️</th>
-            <th title="استعلام شيخ الصالحين كشف مافيا (+2)">✨+</th>
+            <th>الاسم</th><th>#</th><th>⭐</th><th>🔄</th><th>🏆</th><th>🗳️💀</th><th>🎯+</th><th>✚+</th><th>🌱+</th><th>🌱-</th><th>👍🗳️</th><th>👎🗳️</th><th>✨+</th>
           </tr>
         </thead>
         <tbody id="sum-total-body"></tbody>
@@ -321,6 +268,25 @@
     <div id="host-info" class="card-box hidden" style="font-size:0.8rem; line-height:1.8;"></div>
     <div id="night-status" class="card-box hidden" style="font-size:0.86rem; line-height:1.9;"></div>
 
+    <div id="guess-panel" class="card-box hidden" style="border-color:var(--red);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span class="font-kufi" style="color:#fca5a5;">🎯 تخمين الكلمة والتحكيم</span>
+        <span id="guess-timer-txt" class="timer-box" style="min-width:60px; font-size:0.8rem;">0ث</span>
+      </div>
+      <div id="guess-desc" style="font-size:0.84rem; color:var(--muted); margin-top:6px;"></div>
+      <div id="guess-write-box" class="hidden mt-8">
+        <input type="text" id="guess-inp" maxlength="40" placeholder="اكتب تخمينك للكلمة السرية...">
+        <button type="button" class="btn btn-red btn-sm mt-8" style="width:100%;" onclick="submitGuessWord()">إرسال التخمين</button>
+      </div>
+      <div id="guess-judge-box" class="hidden mt-8">
+        <div id="guess-word-preview" class="secret-box" style="margin:6px 0;"></div>
+        <div class="grid-2">
+          <button type="button" class="btn btn-gold btn-sm" onclick="judgeGuess(true)">✅ صحيح (فوز المافيا)</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="judgeGuess(false)">❌ خاطئ</button>
+        </div>
+      </div>
+    </div>
+
     <div id="seal-board" class="card-box hidden" style="border-color:var(--cyan);">
       <div id="seal-write" class="hidden">
         <textarea id="seal-inp" rows="3" maxlength="400" placeholder="اكتب ردّك حول كلمة السر..."></textarea>
@@ -353,14 +319,27 @@
       </div>
     </div>
 
-    <div id="player-bar" class="row hidden" style="margin-bottom:10px;">
+    <div id="player-bar" class="row hidden" style="margin-bottom:10px; flex-wrap:wrap;">
       <button type="button" id="btn-role" class="btn btn-gold btn-sm" style="flex:1;" onclick="showRoleModal()">👁️ عرض دوري</button>
-      <button type="button" id="btn-rules" class="btn btn-outline btn-sm" style="flex:0.8;" onclick="showModal('rules-modal')">📖 الدليل</button>
+      <button type="button" id="btn-rules" class="btn btn-outline btn-sm" style="flex:0.7;" onclick="showModal('rules-modal')">📖 الدليل</button>
+      <button type="button" id="btn-guess" class="btn btn-red btn-sm hidden" style="flex:1;" onclick="triggerMafiaGuess()">🎯 تخمين الكلمة</button>
       <button type="button" id="btn-night" class="btn btn-red btn-sm hidden" style="flex:1;" onclick="openNightModal()">🌙 إجراء الليل</button>
       <button type="button" id="btn-summary" class="btn btn-outline btn-sm hidden" style="flex:1;" onclick="showSummary()">📊 ملخص الجيم</button>
     </div>
 
     <div id="cards-grid" class="grid-3" style="margin-bottom:12px;"></div>
+
+    <div id="mafia-chat-box" class="card-box hidden" style="padding:10px; border-color:var(--red);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span class="font-kufi" style="font-size:0.88rem; color:#fca5a5;">🕵️ دردشة المافيا السرية</span>
+        <span id="mafia-chat-mode" style="font-size:0.74rem; color:var(--muted);">الأحياء فقط</span>
+      </div>
+      <div id="mafia-chat-log" class="chat-log" style="height:140px;"></div>
+      <div class="row">
+        <input type="text" id="mafia-chat-inp" placeholder="اكتب لزملائك في المافيا..." maxlength="180" onkeydown="if(event.key==='Enter') sendMafiaMsg()">
+        <button type="button" class="btn btn-red btn-sm" onclick="sendMafiaMsg()">إرسال</button>
+      </div>
+    </div>
 
     <div class="card-box" style="padding:10px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span class="font-kufi" style="font-size:0.88rem; color:var(--gold-light);">💬 سجل المحادثة والأحداث</span><span id="speak-txt" style="font-size:0.8rem; color:var(--muted); font-weight:700;">الكتابة مغلقة</span></div>
@@ -407,7 +386,6 @@ const ROLES = {
 
 const ORDINALS = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"];
 const ordinalAr = n => ORDINALS[n - 1] || `رقم ${n}`;
-
 const SEAL_WRITER_ROLES = ["sheikh", "medic", "youth", "citizen"];
 
 const PHASE_LABEL = {
@@ -420,11 +398,11 @@ const NIGHT_SECS = 30, REVENGE_SECS = 25;
 const SEAL_PHASES = ["seal", "sealjudge"], VOTE_PHASES = ["voting", "guillotine"];
 
 let uid = null, myName = "", roomCode = null, isHost = false, isSheikh = false, hostListenersReady = false;
-let meta = null, slots = {}, scores = {}, stats = {}, publicDeck = null, judgeWord = null, sealData = {};
+let meta = null, slots = {}, scores = {}, stats = {}, publicDeck = null, origDeck = null, judgeWord = null, sealData = {};
 let myCard = null, mySecret = null, timerId = null, lastBannerId = null, firstMetaSeen = false;
 let lastRevengePromptId = null, kickedHandled = false, summaryShownId = null, bannerHideTimeout = null;
 let lastHandledSignalAt = 0, lastHandledSealEvalAt = 0, busy = false, matchTracker = {};
-let lastNightStatusKey = "";
+let lastNightStatusKey = "", mafiaChatAttached = false, lastGuessPhaseHandled = "";
 
 const isMafiaRole = r => ["mafia_sniper", "mafia_silencer", "mafia"].includes(r);
 const toArr = x => Array.isArray(x) ? x.filter(v => v != null) : Object.values(x || {});
@@ -475,10 +453,10 @@ async function createRoom() {
     const code = genCode();
     await db.ref(`rooms/${code}/meta`).set({
       hostUid: uid, hostName: name, maxPlayers, mafiaCount, gameMins, speakSecs, voteSecs,
-      roomRounds: 0, currentRoundNum: 0, interrogationCount: 0, cycle: 1, phase: "lobby", gameEnded: false, winnerTeam: null,
+      roomRounds: 0, currentRoundNum: 0, interrogationCount: 0, nightCount: 0, cycle: 1, phase: "lobby", gameEnded: false, winnerTeam: null,
       gameEndTime: 0, activeSpeakerUid: null, speakerEndTime: 0, phaseEndTime: 0,
       turnQueue: [], spokenCards: null, votes: null, lastVotes: null, candidates: null,
-      nightState: null, interrogation: null, turnSignal: null, sealEvalSignal: null, banner: null
+      nightState: null, interrogation: null, turnSignal: null, sealEvalSignal: null, banner: null, guessState: null, postLossMafiaActive: false
     });
     roomCode = code; myName = name; isHost = true; enterRoom();
   } catch (e) { toast("تعذر إنشاء الغرفة", "err"); btn.disabled = false; }
@@ -503,17 +481,17 @@ function enterRoom() {
   document.getElementById("player-bar").classList.remove("hidden");
 
   db.ref(`rooms/${roomCode}/meta`).on("value", s => { if (s.exists()) { meta = s.val(); onMetaChange(); } });
-  db.ref(`rooms/${roomCode}/slots`).on("value", s => { slots = s.val() || {}; detectMyCard(); renderGrid(); renderHostInfo(); renderNightStatus(); });
+  db.ref(`rooms/${roomCode}/slots`).on("value", s => { slots = s.val() || {}; detectMyCard(); renderGrid(); renderHostInfo(); renderNightStatus(); renderMafiaChatAccess(); updateGuessBtn(); });
   db.ref(`rooms/${roomCode}/scores`).on("value", s => { scores = s.val() || {}; renderGrid(); });
   db.ref(`rooms/${roomCode}/stats`).on("value", s => { stats = s.val() || {}; });
   db.ref(`rooms/${roomCode}/seal`).on("value", s => { sealData = s.val() || {}; renderSeal(); });
-  db.ref(`rooms/${roomCode}/chat`).limitToLast(140).on("child_added", s => addChat(s.val()));
+  db.ref(`rooms/${roomCode}/chat`).limitToLast(160).on("child_added", s => addChat(s.val()));
   db.ref(`rooms/${roomCode}/secrets/${uid}`).on("value", s => {
     const d = s.val(); if (!d?.role) return;
     const isNew = !mySecret || mySecret.dealId !== d.dealId;
     mySecret = d; isSheikh = d.role === "sheikh";
     if (isNew) showRoleModal();
-    updateNightBtn(); renderSeal(); renderHostInfo(); if (meta) onMetaChange();
+    updateNightBtn(); updateGuessBtn(); renderMafiaChatAccess(); renderSeal(); renderHostInfo(); if (meta) onMetaChange();
   });
 
   if (!timerId) timerId = setInterval(() => tick(Date.now()), 400);
@@ -523,7 +501,46 @@ function ensureHostListeners() {
   if (!isHost || hostListenersReady) return;
   hostListenersReady = true;
   db.ref(`rooms/${roomCode}/secrets/_deck`).on("value", s => { publicDeck = s.val() || null; renderGrid(); renderHostInfo(); renderNightStatus(); });
+  db.ref(`rooms/${roomCode}/secrets/_orig`).on("value", s => { origDeck = s.val() || null; });
   db.ref(`rooms/${roomCode}/secrets/_word`).on("value", s => { judgeWord = s.val() || null; renderHostInfo(); });
+}
+
+function attachMafiaChat() {
+  if (mafiaChatAttached || !roomCode) return;
+  mafiaChatAttached = true;
+  db.ref(`rooms/${roomCode}/mafiaChat`).limitToLast(120).on("child_added", s => {
+    const m = s.val(); if (!m) return;
+    const log = document.getElementById("mafia-chat-log"), d = document.createElement("div");
+    d.className = "msg mafia-msg";
+    d.innerHTML = `<div class="msg-meta">${esc(m.sender)} (${esc(m.card)})</div><div>${esc(m.text)}</div>`;
+    log.appendChild(d); log.scrollTop = log.scrollHeight;
+  });
+}
+
+function canUseMafiaChat() {
+  if (!meta || meta.gameEnded || meta.kicked?.[uid] || !mySecret || !isMafiaRole(mySecret.role)) return false;
+  const meAlive = !!(myCard && slots[myCard]?.alive);
+  if (meAlive) return true;
+  return Boolean(meta.postLossMafiaActive && !meta.guessState?.used);
+}
+
+function renderMafiaChatAccess() {
+  const box = document.getElementById("mafia-chat-box");
+  const allowed = canUseMafiaChat();
+  box.classList.toggle("hidden", !allowed);
+  if (allowed) {
+    attachMafiaChat();
+    const meAlive = !!(myCard && slots[myCard]?.alive);
+    document.getElementById("mafia-chat-mode").textContent = meAlive ? "الأحياء فقط" : "فرصة ما بعد الخسارة";
+  }
+}
+
+async function sendMafiaMsg() {
+  if (!canUseMafiaChat()) return;
+  const inp = document.getElementById("mafia-chat-inp"), t = inp.value.trim();
+  if (!t) return;
+  inp.value = "";
+  await db.ref(`rooms/${roomCode}/mafiaChat`).push({ sender: myName, card: myCard ? `#${myCard}` : "OUT", text: t });
 }
 
 function detectMyCard() { myCard = null; for (const [k, v] of Object.entries(slots)) if (v?.uid === uid) { myCard = parseInt(k, 10); break; } }
@@ -577,6 +594,138 @@ function showBanner(icon, text, sub = "") {
   ov.classList.add("show"); clearTimeout(bannerHideTimeout); bannerHideTimeout = setTimeout(() => ov.classList.remove("show"), 1800);
 }
 
+function getGuessBonusByNight() {
+  const n = meta?.nightCount || 0;
+  if (n === 0) return 3;
+  if (n === 1) return 2;
+  if (n === 2) return 1;
+  return 0;
+}
+
+function updateGuessBtn() {
+  const btn = document.getElementById("btn-guess");
+  const gs = meta?.guessState || {};
+  const canGuess = Boolean(
+    meta && !meta.gameEnded && !meta.kicked?.[uid] &&
+    meta.phase !== "lobby" && !gs.used && !gs.active &&
+    mySecret && isMafiaRole(mySecret.role) &&
+    ((myCard && slots[myCard]?.alive) || meta.postLossMafiaActive)
+  );
+  btn.classList.toggle("hidden", !canGuess);
+}
+
+async function triggerMafiaGuess() {
+  if (!meta || meta.gameEnded || meta.kicked?.[uid] || !mySecret || !isMafiaRole(mySecret.role)) return;
+  const speakMs = (meta.speakSecs || 55) * 1000;
+  const now = Date.now();
+  const savedPhaseRem = meta.phaseEndTime && meta.phaseEndTime > now ? meta.phaseEndTime - now : 0;
+  const savedSpeakerRem = meta.speakerEndTime && meta.speakerEndTime > now ? meta.speakerEndTime - now : 0;
+
+  let acquired = false;
+  await db.ref(`rooms/${roomCode}/meta/guessState`).transaction(curr => {
+    if (curr?.used || curr?.active) return;
+    acquired = true;
+    return {
+      used: true,
+      active: true,
+      stage: "writing",
+      byUid: uid,
+      isPostLoss: !Boolean(myCard && slots[myCard]?.alive),
+      deadline: now + speakMs,
+      savedPhaseRemainingMs: savedPhaseRem,
+      savedSpeakerRemainingMs: savedSpeakerRem,
+      guessText: ""
+    };
+  });
+  if (!acquired) return toast("تم استخدام فرصة التخمين أو هي قيد التنفيذ", "err");
+  await metaUpdate({ phaseEndTime: 0, speakerEndTime: 0 });
+  await sysMsg("🎯 تم تفعيل زر التخمين السري — توقفت اللعبة مؤقتاً لكتابة التخمين.");
+}
+
+async function submitGuessWord() {
+  const gs = meta?.guessState;
+  if (!gs?.active || gs.stage !== "writing" || gs.byUid !== uid) return;
+  const val = document.getElementById("guess-inp").value.trim();
+  if (!val) return toast("اكتب التخمين أولاً", "err");
+  const speakMs = (meta.speakSecs || 55) * 1000;
+  await db.ref(`rooms/${roomCode}/meta/guessState`).update({
+    stage: "judge_sheikh",
+    guessText: val,
+    deadline: Date.now() + speakMs
+  });
+  await sysMsg(`🎯 تخمين مجهول للكلمة السرية: «${val}» — بانتظار حكم شيخ الصالحين.`);
+}
+
+function canJudgeGuessNow() {
+  const gs = meta?.guessState;
+  if (!gs?.active || meta?.gameEnded) return false;
+  if (gs.stage === "judge_sheikh") return mySecret?.role === "sheikh";
+  if (gs.stage === "judge_youth") return mySecret?.role === "youth";
+  return false;
+}
+
+async function judgeGuess(isCorrect) {
+  if (!canJudgeGuessNow()) return;
+  const gs = meta.guessState;
+  await db.ref(`rooms/${roomCode}/meta/guessState`).update({
+    active: false,
+    stage: "done",
+    verdict: isCorrect ? "correct" : "wrong",
+    judgedAt: Date.now()
+  });
+
+  const bonus = getGuessBonusByNight();
+  if (isCorrect) {
+    if (gs.isPostLoss) {
+      for (const [c, r] of Object.entries(origDeck || publicDeck || {})) {
+        if (isMafiaRole(r) && slots[c]?.uid && !meta.kicked?.[slots[c].uid]) {
+          await recordEvent(slots[c].uid, null, bonus);
+        }
+      }
+      await sysMsg(`🎯 تخمين المافيا صحيح في فرصة ما بعد الخسارة — لا يقلب النتيجة، ويُمنح للمافيا (+${bonus}) نقاط تخمين فقط.`);
+      await resumeTimersAfterGuess(gs);
+    } else {
+      await endGame("mafia", "🎯", "فازت المافيا بالتخمين!", `🎯 تخمين المافيا صحيح! فازت المافيا (+5) مع نقاط التخمين (+${bonus}).`, bonus);
+    }
+  } else {
+    await sysMsg("❌ حكم على التخمين بأنه خاطئ — ضاعت فرصة التخمين، واستُكملت اللعبة.");
+    await resumeTimersAfterGuess(gs);
+  }
+}
+
+async function resumeTimersAfterGuess(gs) {
+  const now = Date.now();
+  const upd = { guessState: { ...(meta.guessState || {}), active: false, stage: "done" } };
+  if (gs?.savedPhaseRemainingMs > 0) upd.phaseEndTime = now + gs.savedPhaseRemainingMs;
+  if (gs?.savedSpeakerRemainingMs > 0) upd.speakerEndTime = now + gs.savedSpeakerRemainingMs;
+  await metaUpdate(upd);
+}
+
+function renderGuessPanel() {
+  const panel = document.getElementById("guess-panel");
+  const gs = meta?.guessState;
+  if (!meta || meta.gameEnded || !gs?.active) { panel.classList.add("hidden"); return; }
+  panel.classList.remove("hidden");
+
+  const writeBox = document.getElementById("guess-write-box");
+  const judgeBox = document.getElementById("guess-judge-box");
+  const desc = document.getElementById("guess-desc");
+
+  writeBox.classList.toggle("hidden", !(gs.stage === "writing" && gs.byUid === uid));
+  const showJudge = canJudgeGuessNow();
+  judgeBox.classList.toggle("hidden", !showJudge);
+
+  if (gs.stage === "writing") {
+    desc.textContent = gs.byUid === uid ? "اكتب تخمينك للكلمة السرية قبل انتهاء الوقت." : "أحد أعضاء المافيا يكتب التخمين الآن...";
+  } else if (gs.stage === "judge_sheikh") {
+    desc.textContent = "بانتظار حكم شيخ الصالحين على التخمين المجهول.";
+    document.getElementById("guess-word-preview").textContent = `التخمين: «${gs.guessText || ""}»`;
+  } else if (gs.stage === "judge_youth") {
+    desc.textContent = "انتهت مهلة الشيخ — انتقل التحكيم إلى فتى الصالحين.";
+    document.getElementById("guess-word-preview").textContent = `التخمين: «${gs.guessText || ""}»`;
+  }
+}
+
 function getAliveNightRoles() {
   const deck = publicDeck || {};
   const alive = { sniper: false, silencer: false, medic: false, sheikh: false };
@@ -611,7 +760,7 @@ function onMetaChange() {
   document.getElementById("my-role-txt").textContent = isHost ? "👑 المضيف" : (isSheikh ? "✨ شيخ الصالحين" : "🎭 لاعب");
 
   document.getElementById("room-controls").classList.toggle("hidden", !isHost);
-  document.getElementById("btn-advance-phase").classList.toggle("hidden", !isHost || meta.gameEnded || meta.phase === "sealjudge");
+  document.getElementById("btn-advance-phase").classList.toggle("hidden", !isHost || meta.gameEnded || meta.phase === "sealjudge" || Boolean(meta.guessState?.active));
 
   if (!firstMetaSeen) { firstMetaSeen = true; lastBannerId = meta.banner?.id || null; }
   else if (meta.banner && meta.banner.id !== lastBannerId) { lastBannerId = meta.banner.id; showBanner(meta.banner.icon, meta.banner.text, meta.banner.sub); }
@@ -630,11 +779,11 @@ function onMetaChange() {
     }
   }
 
-  renderGrid(); renderSeal(); renderInterrogation(); renderHostInfo(); renderNightStatus(); updateNightBtn(); updateChatLock(); syncSummary();
+  renderGrid(); renderSeal(); renderInterrogation(); renderHostInfo(); renderNightStatus(); renderGuessPanel(); renderMafiaChatAccess(); updateNightBtn(); updateGuessBtn(); updateChatLock(); syncSummary();
 }
 
 async function handleTurnSignal(sig) {
-  if (busy || meta.gameEnded) return;
+  if (busy || meta.gameEnded || meta.guessState?.active) return;
   busy = true;
   try {
     if (sig.phase === "discussion" && meta.phase === "discussion") {
@@ -656,13 +805,31 @@ async function handleTurnSignal(sig) {
 
 function tick(now) {
   if (!meta) return;
+  const gs = meta.guessState;
+  const guessPaused = Boolean(gs?.active && !meta.gameEnded);
+
   const gTxt = document.getElementById("game-timer-txt");
-  if (meta.gameEndTime && !["lobby", "game_over"].includes(meta.phase) && !meta.gameEnded) {
+  if (meta.gameEndTime && !["lobby", "game_over"].includes(meta.phase) && !meta.gameEnded && !guessPaused) {
     const rem = Math.max(0, Math.floor((meta.gameEndTime - now) / 1000));
     gTxt.textContent = `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}`;
     document.getElementById("game-timer-box").classList.toggle("low", rem <= 30);
     if (rem === 0 && isHost) endGame("mafia", "⌛", "انتهى وقت الجيم! فازت المافيا", "⌛ انتهى وقت الجيم.");
-  } else { gTxt.textContent = `${String(meta.gameMins || 45).padStart(2, "0")}:00`; document.getElementById("game-timer-box").classList.remove("low"); }
+  } else if (!meta.gameEndTime) {
+    gTxt.textContent = `${String(meta.gameMins || 45).padStart(2, "0")}:00`;
+    document.getElementById("game-timer-box").classList.remove("low");
+  }
+
+  if (guessPaused) {
+    const gLeft = Math.max(0, Math.ceil(((gs.deadline || 0) - now) / 1000));
+    document.getElementById("guess-timer-txt").textContent = `${gLeft}ث`;
+    document.getElementById("speaker-banner").classList.add("hidden");
+    updateChatLock();
+    if (isHost && !busy && gs.deadline && now >= gs.deadline) {
+      busy = true;
+      handleGuessTimeout(gs).finally(() => { busy = false; });
+    }
+    return;
+  }
 
   const spBanner = document.getElementById("speaker-banner"), spTxt = document.getElementById("speak-timer-txt"), spLbl = document.getElementById("speak-timer-label"), spWho = document.getElementById("speaker-who"), btnEnd = document.getElementById("btn-end-turn");
   if (meta.gameEnded) { spBanner.classList.add("hidden"); updateChatLock(); return; }
@@ -706,15 +873,40 @@ function tick(now) {
   }
 }
 
+async function handleGuessTimeout(gs) {
+  const speakMs = (meta.speakSecs || 55) * 1000;
+  if (gs.stage === "writing") {
+    await sysMsg("⌛ انتهى وقت كتابة التخمين — ضاعت الفرصة، واستُكملت اللعبة.");
+    await resumeTimersAfterGuess(gs);
+  } else if (gs.stage === "judge_sheikh") {
+    await sysMsg("⌛ انتهت مهلة شيخ الصالحين — انتقل الحكم إلى فتى الصالحين.");
+    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ stage: "judge_youth", deadline: Date.now() + speakMs });
+  } else if (gs.stage === "judge_youth") {
+    const bonus = getGuessBonusByNight();
+    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, stage: "done", verdict: "auto_correct" });
+    if (gs.isPostLoss) {
+      for (const [c, r] of Object.entries(origDeck || publicDeck || {})) {
+        if (isMafiaRole(r) && slots[c]?.uid && !meta.kicked?.[slots[c].uid]) {
+          await recordEvent(slots[c].uid, null, bonus);
+        }
+      }
+      await sysMsg(`⌛ انتهت مهلة فتى الصالحين — يُعد التخمين صحيحاً في فرصة ما بعد الخسارة (+${bonus} للمافيا دون قلب النتيجة).`);
+      await resumeTimersAfterGuess(gs);
+    } else {
+      await endGame("mafia", "🎯", "فازت المافيا بالتخمين!", `⌛ انتهت مهلة التحكيم — فازت المافيا (+5) مع نقاط التخمين (+${bonus}).`, bonus);
+    }
+  }
+}
+
 async function endMyTurn() {
-  if (!meta || meta.gameEnded) return;
+  if (!meta || meta.gameEnded || meta.guessState?.active) return;
   const inp = document.getElementById("chat-inp"), draft = inp.value.trim();
   if (draft) { inp.value = ""; await sendMsgText(draft, true); }
   await db.ref(`rooms/${roomCode}/meta/turnSignal`).set({ byUid: uid, phase: meta.phase, step: meta.interrogation?.step || null, at: Date.now() });
 }
 
 async function forceAdvancePhase() {
-  if (!isHost || !meta || meta.gameEnded || meta.phase === "sealjudge") return;
+  if (!isHost || !meta || meta.gameEnded || meta.phase === "sealjudge" || meta.guessState?.active) return;
   if (meta.phase === "lobby") return toast("اضغط «بدء / إعادة قرعة» أولاً", "err");
   busy = true;
   try {
@@ -770,6 +962,7 @@ async function startOrResetGame() {
     await baseRef.child("secrets/_word").set(wordObj);
     await baseRef.child("secrets/_dealId").set(dealId);
     await baseRef.child("secrets/_log").remove().catch(() => {});
+    await baseRef.child("mafiaChat").remove().catch(() => {});
 
     const sealers = [], slotUpdates = {};
     for (const [cStr, s] of joined) {
@@ -794,11 +987,12 @@ async function startOrResetGame() {
 
     const now = Date.now();
     await baseRef.child("meta").update({
-      dealId, currentRoundNum, interrogationCount: 0, cycle: 1, phase: "seal", gameEnded: false, winnerTeam: null,
+      dealId, currentRoundNum, interrogationCount: 0, nightCount: 0, cycle: 1, phase: "seal", gameEnded: false, winnerTeam: null,
       gameEndTime: now + (meta.gameMins || 45) * 60000, phaseEndTime: now + (meta.speakSecs || 55) * 1000,
       sealQueue: sealers, sealOrder: shuffle(sealers), turnQueue: [], spokenCards: null,
       activeSpeakerUid: null, speakerEndTime: 0, silencedCard: null, votes: null, lastVotes: null,
       candidates: null, nightState: null, interrogation: null, turnSignal: null, sealEvalSignal: null, warnings: null, summary: null,
+      guessState: null, postLossMafiaActive: false,
       banner: { id: dealId, icon: "✋", text: "ختم الصلاح", sub: "يكتب الصالحون (بمن فيهم الشيخ) ردودهم والمافيا لا تشارك" }
     });
     await sysMsg(`🎲 بدأت الجولة ${currentRoundNum} — مرحلة ختم الصلاح.`);
@@ -815,49 +1009,31 @@ async function judgeSeal(c, ok) {
   const sheikhNow = isSheikh || mySecret?.role === "sheikh";
   if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
   if (!sheikhNow) return toast("التقييم لشيخ الصالحين فقط", "err");
-  try {
-    await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(Boolean(ok));
-  } catch (e) {
-    toast("رفضت القواعد التقييم: " + e.message, "err", 4500);
-  }
+  try { await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(Boolean(ok)); }
+  catch (e) { toast("رفضت القواعد التقييم: " + e.message, "err", 4500); }
 }
 
 async function submitSheikhEvaluation() {
   const sheikhNow = isSheikh || mySecret?.role === "sheikh";
   if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
   if (!sheikhNow) return toast("التقييم لشيخ الصالحين فقط", "err");
-
   const queue = toArr(meta.sealQueue).filter(c => slots[c]?.alive);
   const unevaluated = queue.filter(c => sealData[c]?.ok !== true && sealData[c]?.ok !== false);
-  if (unevaluated.length > 0) {
-    toast(`تنبيه: يوجد ${unevaluated.length} رد لم يُقيَّم بعد (سيُعد غير مرتبط عند الاعتماد)`, "err", 4500);
-    return;
-  }
-
-  try {
-    await db.ref(`rooms/${roomCode}/meta/sealEvalSignal`).set({ byUid: uid, at: Date.now() });
-    toast("تم اعتماد التقييم والانتقال للنقاش", "ok");
-  } catch (e) {
-    toast("فشل اعتماد التقييم: " + e.message, "err", 4500);
-  }
+  if (unevaluated.length > 0) return toast(`تنبيه: يوجد ${unevaluated.length} رد لم يُقيَّم بعد`, "err", 4500);
+  try { await db.ref(`rooms/${roomCode}/meta/sealEvalSignal`).set({ byUid: uid, at: Date.now() }); toast("تم اعتماد التقييم والانتقال للنقاش", "ok"); }
+  catch (e) { toast("فشل اعتماد التقييم: " + e.message, "err", 4500); }
 }
 
 async function finishSeal() {
   const snap = await db.ref(`rooms/${roomCode}/seal`).once("value").catch(() => null);
   const latestSeal = snap?.val() || sealData || {};
   const expelled = [];
-
   for (const c of toArr(meta.sealQueue)) {
     if (!slots[c]?.alive) continue;
     const e = latestSeal[c];
     const isOk = e?.ok === true || e?.ok === "true";
-    if (!e?.text) {
-      await killCard(c, "لم يرد على ختم الصلاح", "voted", true);
-      expelled.push(`#${c} (لم يرد)`);
-    } else if (!isOk) {
-      await killCard(c, "لم يرتبط رده بكلمة السر", "voted", true);
-      expelled.push(`#${c} (غير مرتبط)`);
-    }
+    if (!e?.text) { await killCard(c, "لم يرد على ختم الصلاح", "voted", true); expelled.push(`#${c} (لم يرد)`); }
+    else if (!isOk) { await killCard(c, "لم يرتبط رده بكلمة السر", "voted", true); expelled.push(`#${c} (غير مرتبط)`); }
   }
   await sysMsg(expelled.length ? `✅ اعتمد شيخ الصالحين التقييم — تم إقصاء: ${expelled.join("، ")}.` : "✅ اعتمد شيخ الصالحين التقييم — لم يتم إقصاء أحد.");
   await metaUpdate({ sealEvalSignal: null });
@@ -868,53 +1044,33 @@ function renderSeal() {
   const board = document.getElementById("seal-board"), writeBox = document.getElementById("seal-write"), list = document.getElementById("seal-list"), evalAct = document.getElementById("sheikh-eval-actions"), warnEl = document.getElementById("seal-eval-warn");
   if (!meta || !SEAL_PHASES.includes(meta.phase)) { board.classList.add("hidden"); return; }
   board.classList.remove("hidden");
-
-  const roleNow = mySecret?.role;
-  const sheikhNow = isSheikh || roleNow === "sheikh";
-  const inSealQueue = toArr(meta.sealQueue).includes(myCard);
-
-  const canWrite = meta.phase === "seal" && myCard && slots[myCard]?.alive && roleNow && SEAL_WRITER_ROLES.includes(roleNow) && inSealQueue;
-  writeBox.classList.toggle("hidden", !canWrite);
-
+  const roleNow = mySecret?.role, sheikhNow = isSheikh || roleNow === "sheikh", inSealQueue = toArr(meta.sealQueue).includes(myCard);
+  writeBox.classList.toggle("hidden", !(meta.phase === "seal" && myCard && slots[myCard]?.alive && roleNow && SEAL_WRITER_ROLES.includes(roleNow) && inSealQueue));
   const canEval = sheikhNow && meta.phase === "sealjudge";
   evalAct.classList.toggle("hidden", !canEval);
-
   if (canEval && warnEl) {
-    const queue = toArr(meta.sealQueue).filter(c => slots[c]?.alive);
-    const unevaluated = queue.filter(c => sealData[c]?.ok !== true && sealData[c]?.ok !== false);
-    if (unevaluated.length > 0) {
-      warnEl.textContent = `⚠️ تنبيه: تبقّى ${unevaluated.length} رد بدون تقييم. قيّم جميع الردود قبل الاعتماد.`;
-      warnEl.classList.remove("hidden");
-    } else {
-      warnEl.classList.add("hidden");
-    }
+    const unevaluated = toArr(meta.sealQueue).filter(c => slots[c]?.alive && sealData[c]?.ok !== true && sealData[c]?.ok !== false);
+    warnEl.textContent = `⚠️ تنبيه: تبقّى ${unevaluated.length} رد بدون تقييم.`;
+    warnEl.classList.toggle("hidden", unevaluated.length === 0);
   }
-
   const order = toArr(meta.sealOrder);
   list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">✋ ردود ختم الصلاح (مجهولة بالكامل)</div>` + order.map((c, i) => {
     const e = sealData[c];
     const badge = e?.ok === true ? `<div style="font-size:0.75rem; color:#34d399;">✓ يرتبط</div>` : e?.ok === false ? `<div style="font-size:0.75rem; color:#f87171;">✗ لا يرتبط</div>` : "";
-    const btns = canEval
-      ? `<div style="margin-top:6px;"><button type="button" class="seal-btn yes ${e?.ok === true ? "active" : ""}" onclick="judgeSeal(${c},true)">✓ يرتبط</button><button type="button" class="seal-btn no ${e?.ok === false ? "active" : ""}" onclick="judgeSeal(${c},false)">✗ لا يرتبط</button></div>`
-      : badge;
+    const btns = canEval ? `<div style="margin-top:6px;"><button type="button" class="seal-btn yes ${e?.ok === true ? "active" : ""}" onclick="judgeSeal(${c},true)">✓ يرتبط</button><button type="button" class="seal-btn no ${e?.ok === false ? "active" : ""}" onclick="judgeSeal(${c},false)">✗ لا يرتبط</button></div>` : badge;
     return `<div class="msg">رد ${i + 1}: ${e?.text ? esc(e.text) : "<i>لم يصل رد</i>"}${btns}</div>`;
   }).join("");
 }
 
 async function sendSeal() {
-  const t = document.getElementById("seal-inp").value.trim();
-  if (!t || !myCard) return;
-  try {
-    await db.ref(`rooms/${roomCode}/seal/${myCard}/text`).set(t);
-    toast("تم الإرسال", "ok");
-  } catch (e) {
-    toast("فشل إرسال الرد: " + e.message, "err", 4000);
-  }
+  const t = document.getElementById("seal-inp").value.trim(); if (!t || !myCard) return;
+  try { await db.ref(`rooms/${roomCode}/seal/${myCard}/text`).set(t); toast("تم الإرسال", "ok"); }
+  catch (e) { toast("فشل إرسال الرد: " + e.message, "err", 4000); }
 }
 
 async function startDiscussion(cyc, silenced) {
   if (meta?.gameEnded) return;
-  const uniqueQueue = shuffle([...new Set(aliveCards().filter(c => c !== silenced))]);
+  const uniqueQueue = shuffle([...new Set(aliveCards().filter(c => c !== silenced && !meta.kicked?.[slots[c]?.uid]))]);
   await metaUpdate({ cycle: cyc, phase: "discussion", silencedCard: silenced || null, turnQueue: uniqueQueue, spokenCards: null, activeSpeakerUid: null, speakerEndTime: 0, votes: null, candidates: null, interrogation: null, turnSignal: null, banner: { id: Date.now(), icon: "💬", text: `نقاش — الدورة ${cyc}`, sub: "" } });
   await sysMsg(`💬 بدأت جولة النقاش (الدورة ${cyc})${silenced ? ` — اللاعب #${silenced} (${slots[silenced]?.name || ""}) صامت` : ""}.`);
   await advanceDiscussionTurn();
@@ -923,7 +1079,7 @@ async function startDiscussion(cyc, silenced) {
 async function advanceDiscussionTurn() {
   if (meta?.gameEnded) return;
   const queue = [...new Set(toArr(meta.turnQueue))], spoken = meta.spokenCards || {};
-  const nextCard = queue.map(x => parseInt(x, 10)).find(c => slots[c]?.alive && !spoken[c]);
+  const nextCard = queue.map(x => parseInt(x, 10)).find(c => slots[c]?.alive && !meta.kicked?.[slots[c]?.uid] && !spoken[c]);
   if (nextCard !== undefined) {
     await metaUpdate({ [`spokenCards/${nextCard}`]: true, activeSpeakerUid: slots[nextCard].uid, speakerEndTime: Date.now() + (meta.speakSecs || 55) * 1000 });
     await sysMsg(`🎙️ دور الحديث لـ #${nextCard} (${slots[nextCard].name}).`);
@@ -952,7 +1108,7 @@ async function finishInitialVote() {
 async function finishGuillotine() {
   const v = meta.votes || {}; await metaUpdate({ lastVotes: v });
   const top = getTopCards(v, meta.candidates);
-  if (top.length) { await sysMsg(`🪓 انتهى تصويت المقصلة.`); await resolveExits(top, v); }
+  if (top.length) { await sysMsg("🪓 انتهى تصويت المقصلة."); await resolveExits(top, v); }
   else { await sysMsg("🪓 انتهى تصويت المقصلة دون إقصاء."); }
   if (!meta.gameEnded && !(await checkWinner())) await startNight();
 }
@@ -960,12 +1116,10 @@ async function finishGuillotine() {
 async function resolveExits(cards, v) {
   let youthExit = null;
   for (const c of cards) {
-    const role = publicDeck?.[c] || "citizen";
-    const targetUid = slots[c]?.uid || null;
+    const role = publicDeck?.[c] || "citizen", targetUid = slots[c]?.uid || null;
     if (role === "youth") youthExit = { card: c, uid: targetUid };
     await killCard(c, "خرج بالتصويت", "voted");
     if (targetUid) await recordEvent(targetUid, "votedOut", 0);
-
     const targetIsMafia = isMafiaRole(role);
     for (const [voterUid, picked] of Object.entries(v || {})) {
       if (parseInt(picked, 10) !== c) continue;
@@ -985,11 +1139,13 @@ async function resolveExits(cards, v) {
 
 async function startNight() {
   if (meta?.gameEnded) return;
+  const nSnap = await db.ref(`rooms/${roomCode}/meta/nightCount`).transaction(v => (v || 0) + 1);
+  const nightNum = nSnap.snapshot.val() || 1;
   const hasAnyNightRole = Object.entries(publicDeck || {}).some(([c, r]) => slots[c]?.alive && ["mafia_sniper", "mafia_silencer", "medic", "sheikh"].includes(r));
   lastNightStatusKey = "";
-  await metaUpdate({ phase: "night", nightState: null, phaseEndTime: Date.now() + (hasAnyNightRole ? NIGHT_SECS : 3) * 1000, banner: { id: Date.now(), icon: "🌙", text: "الليل", sub: "" } });
+  await metaUpdate({ nightCount: nightNum, phase: "night", nightState: null, phaseEndTime: Date.now() + (hasAnyNightRole ? NIGHT_SECS : 3) * 1000, banner: { id: Date.now(), icon: "🌙", text: `الليل ${ordinalAr(nightNum)}`, sub: "" } });
   const initItems = formatNightStatusItems({});
-  await sysMsg(`🌙 بدأ الليل.${initItems.length ? "\n" + initItems.join(" · ") : ""}`);
+  await sysMsg(`🌙 بدأ الليل ${ordinalAr(nightNum)}.${initItems.length ? "\n" + initItems.join(" · ") : ""}`);
 }
 
 async function finishNight() {
@@ -997,15 +1153,9 @@ async function finishNight() {
   const target = ns.sniperTarget ? parseInt(ns.sniperTarget, 10) : null;
   const medic = ns.medicChoice ? parseInt(ns.medicChoice, 10) : null;
   const silenced = ns.silencerTarget ? parseInt(ns.silencerTarget, 10) : null;
-
   const endItems = formatNightStatusItems(ns);
   await sysMsg(`☀️ انتهى الليل.${endItems.length ? "\n" + endItems.join(" · ") : ""}`);
-
-  if (ns.sheikhFoundMafiaBy) {
-    await recordEvent(ns.sheikhFoundMafiaBy, "sheikhMafia", 2);
-    await logFlag("inquired", ns.sheikhFoundMafiaBy);
-  }
-
+  if (ns.sheikhFoundMafiaBy) { await recordEvent(ns.sheikhFoundMafiaBy, "sheikhMafia", 2); await logFlag("inquired", ns.sheikhFoundMafiaBy); }
   if (medic) await logFlag("healed", medic);
   if (target && medic !== target && slots[target]?.alive) {
     const role = publicDeck?.[target], victimUid = slots[target]?.uid;
@@ -1038,16 +1188,11 @@ async function resolveRevenge() {
   const youthSlot = Object.entries(slots).find(([, s]) => s?.uid === yUid);
   const youthLabel = youthSlot ? `#${youthSlot[0]} (${youthSlot[1]?.name || ""})` : "فتى الصالحين";
   await metaUpdate({ youthRevengePick: null, revengeUid: null, pendingSilence: null });
-
   if (pick && slots[pick]?.alive) {
-    const r = publicDeck?.[pick] || "citizen";
-    const pickedIsMafia = isMafiaRole(r);
+    const r = publicDeck?.[pick] || "citizen", pickedIsMafia = isMafiaRole(r);
     await sysMsg(`🌱 اختار ${youthLabel} اللاعب #${pick} (${slots[pick]?.name || ""}) ليخرج معه.`);
     await killCard(pick, "خرج مع فتى الصالحين", "youthTook");
-    if (yUid) {
-      if (pickedIsMafia) await recordEvent(yUid, "youthMafia", 3);
-      else await recordEvent(yUid, "youthTown", -3);
-    }
+    if (yUid) await recordEvent(yUid, pickedIsMafia ? "youthMafia" : "youthTown", pickedIsMafia ? 3 : -3);
   } else {
     await sysMsg(`🌱 لم يختر ${youthLabel} أحداً ليخرج معه.`);
   }
@@ -1058,15 +1203,14 @@ async function startInterrogation(pendingSilence = null) {
   if (meta?.gameEnded) return;
   const countSnap = await db.ref(`rooms/${roomCode}/meta/interrogationCount`).transaction(v => (v || 0) + 1);
   const roundIdx = countSnap.snapshot.val() || 1;
-  const q = shuffle([...new Set(aliveCards())]);
+  const q = shuffle([...new Set(aliveCards().filter(c => !meta.kicked?.[slots[c]?.uid]))]);
   await metaUpdate({ phase: "interrogation", interrogationCount: roundIdx, pendingSilence, interrogation: { roundIdx, queue: q, idx: -1, step: "idle", askerCard: null, askerUid: null, answererCard: null, answererUid: null, endTime: 0 }, turnSignal: null, banner: { id: Date.now(), icon: "🎤", text: `جولة الاستجواب ${ordinalAr(roundIdx)}`, sub: "بعده انتقال مباشر للتصويت" } });
   await sysMsg(`🎤 بدأت جولة الاستجواب ${ordinalAr(roundIdx)}.`);
   await advanceInterrogationNext();
 }
 
 async function finishInterrogationToVoting() {
-  const rIdx = meta.interrogation?.roundIdx || meta.interrogationCount || 1;
-  const sil = meta.pendingSilence || null;
+  const rIdx = meta.interrogation?.roundIdx || meta.interrogationCount || 1, sil = meta.pendingSilence || null;
   await sysMsg(`🎤 انتهت جولة الاستجواب ${ordinalAr(rIdx)}.`);
   await metaUpdate({ interrogation: null, pendingSilence: null, silencedCard: sil, turnSignal: null });
   await startVoting();
@@ -1076,7 +1220,7 @@ async function advanceInterrogationNext() {
   if (meta?.gameEnded) return;
   const ig = meta.interrogation || {}, q = [...new Set(toArr(ig.queue))];
   let idx = (ig.idx ?? -1) + 1;
-  while (idx < q.length && !slots[q[idx]]?.alive) idx++;
+  while (idx < q.length && (!slots[q[idx]]?.alive || meta.kicked?.[slots[q[idx]]?.uid])) idx++;
   if (idx >= q.length) return finishInterrogationToVoting();
   const askerCard = q[idx], asker = slots[askerCard];
   await metaUpdate({ interrogation: { ...ig, queue: q, idx, step: "question", askerCard, askerUid: asker.uid, answererCard: null, answererUid: null, endTime: Date.now() + (meta.speakSecs || 55) * 1000 } });
@@ -1105,28 +1249,21 @@ function renderInterrogation() {
 function buildVotesByCard(vMap) {
   const map = {};
   for (const [voterUid, targetCard] of Object.entries(vMap || {})) {
-    const c = parseInt(targetCard, 10);
-    if (!c) continue;
+    const c = parseInt(targetCard, 10); if (!c) continue;
     const slotEntry = Object.entries(slots).find(([, s]) => s?.uid === voterUid);
-    const voterCard = slotEntry ? parseInt(slotEntry[0], 10) : null;
-    const voterName = slotEntry?.[1]?.name || "لاعب";
     if (!map[c]) map[c] = [];
-    map[c].push({ uid: voterUid, card: voterCard, name: voterName });
+    map[c].push({ uid: voterUid, card: slotEntry ? parseInt(slotEntry[0], 10) : null, name: slotEntry?.[1]?.name || "لاعب" });
   }
   return map;
 }
 
 function openVotersModal(targetCard, voters) {
   const hideNames = SEAL_PHASES.includes(meta?.phase);
-  const targetName = hideNames ? "لاعب" : (slots[targetCard]?.name || "لاعب");
   document.getElementById("voters-title").textContent = `🗳️ المصوّتون على #${targetCard}`;
-  document.getElementById("voters-sub").textContent = `الهدف: ${targetName} (${voters.length} صوت)`;
-  const list = document.getElementById("voters-list");
-  if (!voters.length) {
-    list.innerHTML = `<span style="font-size:0.84rem; color:var(--muted);">لا توجد أصوات بعد.</span>`;
-  } else {
-    list.innerHTML = voters.map(v => `<span class="voter-pill">${v.card ? `#${v.card} · ` : ""}${esc(hideNames ? "لاعب" : v.name)}</span>`).join("");
-  }
+  document.getElementById("voters-sub").textContent = `الهدف: ${hideNames ? "لاعب" : (slots[targetCard]?.name || "لاعب")} (${voters.length} صوت)`;
+  document.getElementById("voters-list").innerHTML = voters.length
+    ? voters.map(v => `<span class="voter-pill">${v.card ? `#${v.card} · ` : ""}${esc(hideNames ? "لاعب" : v.name)}</span>`).join("")
+    : `<span style="font-size:0.84rem; color:var(--muted);">لا توجد أصوات بعد.</span>`;
   showModal("voters-modal");
 }
 
@@ -1137,14 +1274,10 @@ function renderGrid() {
   const vMap = VOTE_PHASES.includes(meta.phase) ? (meta.votes || {}) : (meta.lastVotes || {});
   const votesByCard = showLiveVotes ? buildVotesByCard(vMap) : {};
   const built = [];
-
   for (let i = 1; i <= meta.maxPlayers; i++) {
     const s = slots[i], div = document.createElement("button"); div.type = "button"; div.className = "p-card";
-    if (!s?.uid) {
-      div.classList.add("free");
-      div.innerHTML = `<span class="p-num">#${i}</span><div style="font-size:1.3rem;">🃏</div><div class="p-name" style="color:var(--muted);">متاح</div>`;
-      div.onclick = () => pickCard(i);
-    } else {
+    if (!s?.uid) { div.classList.add("free"); div.innerHTML = `<span class="p-num">#${i}</span><div style="font-size:1.3rem;">🃏</div><div class="p-name" style="color:var(--muted);">متاح</div>`; div.onclick = () => pickCard(i); }
+    else {
       if (!s.alive) div.classList.add("out");
       if (meta.activeSpeakerUid === s.uid) div.classList.add("speaking");
       if (VOTE_PHASES.includes(meta.phase) && vMap[uid] === i) div.classList.add("picked");
@@ -1153,16 +1286,9 @@ function renderGrid() {
       const votersSummary = voters.length ? voters.map(v => v.card ? `#${v.card}` : esc(hideNames ? "لاعب" : v.name)).join("، ") : "";
       const voteChip = voters.length ? `<span class="p-votes-chip" title="عرض أسماء المصوّتين">🗳️ ${voters.length}</span>` : "";
       const inlineVoters = voters.length ? `<div class="p-voters-inline">🗳️ ${esc(votersSummary)}</div>` : "";
-
       div.innerHTML = `<span class="p-num">#${i}</span>${warn ? `<span class="p-warn">⚠️ ${warn}</span>` : ""}<span class="p-score">${pts} ن</span>${voteChip}<div class="p-icon">${rObj ? rObj.icon : "🎭"}</div><div class="p-name">${hideNames ? "لاعب" : esc(s.name)}</div>${inlineVoters}${rObj ? `<div class="p-out-role">OUT • ${rObj.title}</div>` : ""}`;
-
       const chipEl = div.querySelector(".p-votes-chip");
-      if (chipEl) {
-        chipEl.addEventListener("click", ev => {
-          ev.stopPropagation();
-          openVotersModal(i, voters);
-        });
-      }
+      if (chipEl) chipEl.addEventListener("click", ev => { ev.stopPropagation(); openVotersModal(i, voters); });
       div.onclick = () => onCardClick(i, s, voters);
     }
     built.push(div);
@@ -1172,15 +1298,8 @@ function renderGrid() {
 
 async function pickCard(num) { if (myCard) return; await db.ref(`rooms/${roomCode}/slots/${num}`).transaction(curr => curr?.uid ? undefined : ({ uid, name: myName, alive: true, revealedRole: null })); }
 async function onCardClick(num, slot, voters = []) {
-  if (!meta || meta.gameEnded) return;
-  if (!VOTE_PHASES.includes(meta.phase)) {
-    if (voters.length) openVotersModal(num, voters);
-    return;
-  }
-  if (!myCard || !slots[myCard]?.alive || num === myCard || !slot.alive) {
-    if (voters.length) openVotersModal(num, voters);
-    return;
-  }
+  if (!meta || meta.gameEnded || meta.kicked?.[uid]) return;
+  if (!VOTE_PHASES.includes(meta.phase) || !myCard || !slots[myCard]?.alive || num === myCard || !slot.alive) { if (voters.length) openVotersModal(num, voters); return; }
   if (meta.phase === "guillotine" && !meta.candidates?.[num]) return;
   await db.ref(`rooms/${roomCode}/meta/votes/${uid}`).set(num); toast(`صوّتّ على #${num}`, "ok");
 }
@@ -1192,7 +1311,8 @@ function getTopCards(votesObj, only) {
 
 function updateChatLock() {
   const inp = document.getElementById("chat-inp"), btn = document.getElementById("chat-send"), st = document.getElementById("speak-txt");
-  if (!meta || meta.gameEnded) { inp.disabled = true; btn.disabled = true; st.textContent = "انتهت اللعبة"; return; }
+  if (!meta || meta.gameEnded || meta.kicked?.[uid]) { inp.disabled = true; btn.disabled = true; st.textContent = meta?.kicked?.[uid] ? "مطرود" : "انتهت اللعبة"; return; }
+  if (meta.guessState?.active) { inp.disabled = true; btn.disabled = true; st.textContent = "متوقف للتخمين"; return; }
   const me = myCard ? slots[myCard] : null;
   if (!me?.alive) { inp.disabled = true; btn.disabled = true; st.textContent = "قراءة فقط"; return; }
   let allowed = false, label = "الكتابة مغلقة";
@@ -1226,7 +1346,13 @@ function addChat(m) { if (!m) return; const log = document.getElementById("chat-
 
 function openWarnModal() { const list = document.getElementById("act-list"); list.innerHTML = ""; document.getElementById("act-title").textContent = "⚠️ إنذار لاعب"; for (const [k, s] of Object.entries(slots)) { if (!s?.uid || !s.alive) continue; const b = document.createElement("button"); b.className = "btn btn-outline"; b.textContent = `#${k} - ${s.name}`; b.onclick = async () => { closeModal("action-modal"); const n = (meta.warnings?.[k] || 0) + 1; await metaUpdate({ [`warnings/${k}`]: n }); await sysMsg(`⚠️ إنذار للاعب #${k} (${s.name}) — المجموع: ${n}.`); if (n >= 2) await kickPlayer(parseInt(k, 10)); }; list.appendChild(b); } showModal("action-modal"); }
 function openKickModal() { const list = document.getElementById("act-list"); list.innerHTML = ""; document.getElementById("act-title").textContent = "🚫 طرد لاعب"; for (const [k, s] of Object.entries(slots)) { if (!s?.uid) continue; const b = document.createElement("button"); b.className = "btn btn-red"; b.textContent = `#${k} - ${s.name}`; b.onclick = async () => { closeModal("action-modal"); await kickPlayer(parseInt(k, 10)); }; list.appendChild(b); } showModal("action-modal"); }
-async function kickPlayer(num) { const s = slots[num]; if (!s?.uid) return; await db.ref(`rooms/${roomCode}/meta/kicked/${s.uid}`).set(true); if (meta.phase !== "lobby" && s.alive) await killCard(num, "طُرد", null); else { await db.ref(`rooms/${roomCode}/slots/${num}`).remove(); await sysMsg(`🚫 تم طرد ${s.name} (#${num}) من الغرفة.`); } await checkWinner(); }
+async function kickPlayer(num) {
+  const s = slots[num]; if (!s?.uid) return;
+  await db.ref(`rooms/${roomCode}/meta/kicked/${s.uid}`).set(true);
+  if (meta.phase !== "lobby" && s.alive) await killCard(num, "طُرد", null);
+  else { await db.ref(`rooms/${roomCode}/slots/${num}`).remove(); await sysMsg(`🚫 تم طرد ${s.name} (#${num}) من الغرفة.`); }
+  await checkWinner();
+}
 async function killCard(num, reason, cause, hideIdentity = false) {
   const role = publicDeck?.[num] || "citizen";
   await db.ref(`rooms/${roomCode}/slots/${num}`).update({ alive: false, revealedRole: role });
@@ -1241,18 +1367,32 @@ async function checkWinner() {
   const deck = publicDeck || {}, origMafia = Math.max(1, Object.values(deck).filter(isMafiaRole).length);
   let mafiaAlive = 0, nonMafiaAlive = 0;
   for (const [c, s] of Object.entries(slots)) { if (!s?.uid || !s.alive) continue; if (isMafiaRole(deck[c])) mafiaAlive++; else nonMafiaAlive++; }
-  if (mafiaAlive === 0) { await endGame("town", "🏆", "فاز الصالحون!", "🏆 انتهى الجيم — فاز الصالحون!"); return true; }
+  if (mafiaAlive === 0) {
+    if (!meta.guessState?.used) {
+      await metaUpdate({ postLossMafiaActive: true });
+      await sysMsg("⏳ خرج آخر أعضاء المافيا — فُتحت فرصة التخمين لما بعد الخسارة لغير المطرودين.");
+      return false;
+    }
+    await endGame("town", "🏆", "فاز الصالحون!", "🏆 انتهى الجيم — فاز الصالحون!");
+    return true;
+  }
   if (nonMafiaAlive <= origMafia) { await endGame("mafia", "🎩", "فازت المافيا!", "🎩 انتهى الجيم — فازت المافيا!"); return true; }
   return false;
 }
 
-async function endGame(winnerTeam, icon, text, sysText) {
+async function endGame(winnerTeam, icon, text, sysText, mafiaBonus = 0) {
   if (meta?.gameEnded) return;
+  const deck = origDeck || publicDeck || {};
+  const revealedRoles = [];
   for (const [c, s] of Object.entries(slots)) {
     if (!s?.uid) continue;
-    const isMaf = isMafiaRole(publicDeck?.[c] || "citizen");
+    const role = deck[c] || "citizen";
+    const isMaf = isMafiaRole(role);
     const won = (winnerTeam === "mafia" && isMaf) || (winnerTeam === "town" && !isMaf);
-    if (won) await recordEvent(s.uid, "wins", 5);
+    const delta = (won ? 5 : 0) + (isMaf ? mafiaBonus : 0);
+    if (won) await recordEvent(s.uid, "wins", delta);
+    else if (delta) await recordEvent(s.uid, null, delta);
+    revealedRoles.push({ card: parseInt(c, 10), name: s.name, role, roleTitle: ROLES[role]?.title || role, icon: ROLES[role]?.icon || "🎭" });
   }
 
   const scSnap = await db.ref(`rooms/${roomCode}/scores`).once("value").catch(() => null), sc = scSnap?.val() || scores || {};
@@ -1260,61 +1400,40 @@ async function endGame(winnerTeam, icon, text, sysText) {
   const roundNum = meta.currentRoundNum || meta.roomRounds || 1;
 
   const rows = Object.entries(slots).filter(([, s]) => s?.uid).map(([k, s]) => {
-    const c = parseInt(k, 10);
-    const mt = matchTracker[s.uid] || {};
-    return {
-      card: c, name: s.name, roundNum,
-      points: mt.points ?? 0,
-      wins: mt.wins ?? 0, votedOut: mt.votedOut ?? 0,
-      sniperHits: mt.sniperHits ?? 0, medicSaves: mt.medicSaves ?? 0,
-      youthMafia: mt.youthMafia ?? 0, youthTown: mt.youthTown ?? 0,
-      votePos: mt.votePos ?? 0, voteNeg: mt.voteNeg ?? 0, sheikhMafia: mt.sheikhMafia ?? 0
-    };
+    const c = parseInt(k, 10), mt = matchTracker[s.uid] || {};
+    return { card: c, name: s.name, roundNum, points: mt.points ?? 0, wins: mt.wins ?? 0, votedOut: mt.votedOut ?? 0, sniperHits: mt.sniperHits ?? 0, medicSaves: mt.medicSaves ?? 0, youthMafia: mt.youthMafia ?? 0, youthTown: mt.youthTown ?? 0, votePos: mt.votePos ?? 0, voteNeg: mt.voteNeg ?? 0, sheikhMafia: mt.sheikhMafia ?? 0 };
   });
 
   const totals = Object.keys({ ...st, ...sc }).map(u => {
     const sObj = st[u] || emptyStat(sc[u]?.name || "لاعب", 0);
-    return {
-      uid: u,
-      name: sObj.name || sc[u]?.name || "لاعب",
-      lastCard: sObj.lastCard ?? "—",
-      totalPoints: sc[u]?.points ?? sObj.totalPoints ?? 0,
-      rounds: sObj.rounds ?? 0, wins: sObj.wins ?? 0, votedOut: sObj.votedOut ?? 0,
-      sniperHits: sObj.sniperHits ?? 0, medicSaves: sObj.medicSaves ?? 0,
-      youthMafia: sObj.youthMafia ?? 0, youthTown: sObj.youthTown ?? 0,
-      votePos: sObj.votePos ?? 0, voteNeg: sObj.voteNeg ?? 0, sheikhMafia: sObj.sheikhMafia ?? 0
-    };
+    return { uid: u, name: sObj.name || sc[u]?.name || "لاعب", lastCard: sObj.lastCard ?? "—", totalPoints: sc[u]?.points ?? sObj.totalPoints ?? 0, rounds: sObj.rounds ?? 0, wins: sObj.wins ?? 0, votedOut: sObj.votedOut ?? 0, sniperHits: sObj.sniperHits ?? 0, medicSaves: sObj.medicSaves ?? 0, youthMafia: sObj.youthMafia ?? 0, youthTown: sObj.youthTown ?? 0, votePos: sObj.votePos ?? 0, voteNeg: sObj.voteNeg ?? 0, sheikhMafia: sObj.sheikhMafia ?? 0 };
   }).sort((a, b) => (b.totalPoints ?? 0) - (a.totalPoints ?? 0));
 
   await metaUpdate({
-    phase: "game_over", gameEnded: true, winnerTeam, activeSpeakerUid: null, speakerEndTime: 0, interrogation: null,
+    phase: "game_over", gameEnded: true, winnerTeam, activeSpeakerUid: null, speakerEndTime: 0, interrogation: null, postLossMafiaActive: false,
+    guessState: meta.guessState ? { ...meta.guessState, active: false } : null,
     banner: { id: Date.now(), icon, text, sub: "" },
-    summary: { id: Date.now(), result: `${icon} ${text}`, word: judgeWord?.word || "—", rows, totals }
+    summary: { id: Date.now(), result: `${icon} ${text}`, word: judgeWord?.word || "—", roles: revealedRoles, rows, totals }
   });
 
+  const rolesText = revealedRoles.map(r => `${r.icon} ${r.name} (#${r.card}): ${r.roleTitle}`).join(" | ");
   const sortedMatch = [...rows].sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
   const scoreLines = sortedMatch.map((r, idx) => `${idx + 1}. ${r.name} (#${r.card}): ${r.points} ن`).join(" | ");
-  await sysMsg(`${sysText}\n🔑 الكلمة السرية: ${judgeWord?.word || "—"}\n📊 نقاط الجيم: ${scoreLines}`);
+  await sysMsg(`${sysText}\n🔑 الكلمة السرية: ${judgeWord?.word || "—"}\n🎭 الأدوار: ${rolesText}\n📊 نقاط الجيم: ${scoreLines}`);
 }
 
-function updateNightBtn() { const me = myCard ? slots[myCard] : null; document.getElementById("btn-night").classList.toggle("hidden", !(!meta?.gameEnded && meta?.phase === "night" && mySecret && me?.alive && ["mafia_sniper", "mafia_silencer", "medic", "sheikh"].includes(mySecret.role))); }
+function updateNightBtn() { const me = myCard ? slots[myCard] : null; document.getElementById("btn-night").classList.toggle("hidden", !(!meta?.gameEnded && !meta?.guessState?.active && meta?.phase === "night" && mySecret && me?.alive && ["mafia_sniper", "mafia_silencer", "medic", "sheikh"].includes(mySecret.role))); }
 
 function renderNightStatus() {
   const b = document.getElementById("night-status");
   if (!meta || meta.phase !== "night") { b.classList.add("hidden"); return; }
   b.classList.remove("hidden");
-  const ns = meta.nightState || {};
-  const items = formatNightStatusItems(ns);
+  const items = formatNightStatusItems(meta.nightState || {});
   b.innerHTML = items.length ? items.join("<br>") : "🌙 لا توجد قدرات ليلية مفعّلة.";
-
   if (isHost && items.length) {
     const key = `${meta.dealId || 0}_${meta.cycle || 0}_${items.join("|")}`;
-    if (key !== lastNightStatusKey && lastNightStatusKey !== "") {
-      lastNightStatusKey = key;
-      sysMsg(`🌙 تحديث الليل: ${items.join(" · ")}`);
-    } else if (lastNightStatusKey === "") {
-      lastNightStatusKey = key;
-    }
+    if (key !== lastNightStatusKey && lastNightStatusKey !== "") { lastNightStatusKey = key; sysMsg(`🌙 تحديث الليل: ${items.join(" · ")}`); }
+    else if (lastNightStatusKey === "") lastNightStatusKey = key;
   }
 }
 
@@ -1357,23 +1476,7 @@ function renderSummaryRows(rows, mode = "match") {
     const cardOrLast = mode === "match" ? (r.card ?? "—") : (r.lastCard ?? r.card ?? "—");
     const pts = mode === "match" ? (r.points ?? 0) : (r.totalPoints ?? 0);
     const roundsVal = mode === "match" ? (r.roundNum ?? meta?.currentRoundNum ?? 1) : (r.rounds ?? 0);
-    return `
-      <tr>
-        <td>${esc(r.name)}</td>
-        <td>${cardOrLast}</td>
-        <td><b>${pts}</b></td>
-        <td>${roundsVal}</td>
-        <td>${r.wins ?? 0}</td>
-        <td>${r.votedOut ?? 0}</td>
-        <td>${r.sniperHits ?? 0}</td>
-        <td>${r.medicSaves ?? 0}</td>
-        <td>${r.youthMafia ?? 0}</td>
-        <td>${r.youthTown ?? 0}</td>
-        <td>${r.votePos ?? 0}</td>
-        <td>${r.voteNeg ?? 0}</td>
-        <td>${r.sheikhMafia ?? 0}</td>
-      </tr>
-    `;
+    return `<tr><td>${esc(r.name)}</td><td>${cardOrLast}</td><td><b>${pts}</b></td><td>${roundsVal}</td><td>${r.wins ?? 0}</td><td>${r.votedOut ?? 0}</td><td>${r.sniperHits ?? 0}</td><td>${r.medicSaves ?? 0}</td><td>${r.youthMafia ?? 0}</td><td>${r.youthTown ?? 0}</td><td>${r.votePos ?? 0}</td><td>${r.voteNeg ?? 0}</td><td>${r.sheikhMafia ?? 0}</td></tr>`;
   }).join("");
 }
 
@@ -1381,6 +1484,7 @@ function showSummary() {
   const s = meta?.summary; if (!s) return;
   document.getElementById("sum-result").textContent = s.result || "";
   document.getElementById("sum-word").textContent = s.word || "—";
+  document.getElementById("sum-roles").innerHTML = toArr(s.roles).map(r => `<span class="voter-pill">${r.icon} ${esc(r.name)} (#${r.card}): ${esc(r.roleTitle)}</span>`).join("");
   document.getElementById("sum-body").innerHTML = renderSummaryRows(toArr(s.rows), "match");
   const totals = toArr(s.totals).sort((a, b) => (b.totalPoints ?? 0) - (a.totalPoints ?? 0));
   document.getElementById("sum-total-body").innerHTML = renderSummaryRows(totals, "total");
@@ -1392,11 +1496,7 @@ function renderHostInfo() {
   if (!isHost || !meta || meta.phase === "lobby") { b.classList.add("hidden"); return; }
   b.classList.remove("hidden");
   const hostIsMafia = mySecret?.role ? isMafiaRole(mySecret.role) : false;
-  if (hostIsMafia) {
-    b.innerHTML = `👑 لوحة المضيف — <b>أنت مافيا (الكلمة السرية مخفية عنك)</b>`;
-  } else {
-    b.innerHTML = `👑 الكلمة: <b>${esc(judgeWord?.word || "—")}</b>`;
-  }
+  b.innerHTML = hostIsMafia ? `👑 لوحة المضيف — <b>أنت مافيا (الكلمة السرية مخفية عنك)</b>` : `👑 الكلمة: <b>${esc(judgeWord?.word || "—")}</b>`;
 }
 </script>
 </body>
