@@ -940,10 +940,7 @@ function tick(now) {
   updateChatLock();
 
   if (isHost && !busy) {
-    if (meta.phase === "seal" && meta.phaseEndTime && now >= meta.phaseEndTime) {
-      busy = true; startSealJudge().finally(() => { busy = false; });
-    }
-    else if (meta.phase === "discussion" && (!meta.activeSpeakerUid || (meta.speakerEndTime && now >= meta.speakerEndTime + 1000))) {
+    if (meta.phase === "discussion" && (!meta.activeSpeakerUid || (meta.speakerEndTime && now >= meta.speakerEndTime + 1000))) {
       busy = true;
       const prevSp = Object.values(slots).find(s => s?.uid === meta.activeSpeakerUid);
       (prevSp ? sysMsg(`⏱️ انتهى وقت حديث ${prevSp.name}.`) : Promise.resolve()).then(() => advanceDiscussionTurn()).finally(() => { busy = false; });
@@ -1106,8 +1103,33 @@ async function startOrResetGame() {
 }
 
 async function startSealJudge() {
-  await sysMsg("✋ انتهى وقت كتابة ختم الصلاح — بدأت مرحلة تقييم شيخ الصالحين.");
-  await metaUpdate({ phase: "sealjudge", phaseEndTime: 0, sealEvalSignal: null, banner: { id: Date.now(), icon: "✨", text: "تقييم شيخ الصالحين", sub: "بانتظار اعتماد التقييم" } });
+  const snap = await db.ref(`rooms/${roomCode}/seal`).once("value").catch(() => null);
+  const latestSeal = snap?.val() || sealData || {};
+  const queue = toArr(meta.sealQueue).map(c => parseInt(c, 10));
+  const missingWriters = [];
+
+  for (const c of queue) {
+    if (!slots[c]?.alive) continue;
+    const role = publicDeck?.[c] || "citizen";
+    if (!SEAL_WRITER_ROLES.includes(role)) continue;
+    if (!latestSeal[c]?.text || !String(latestSeal[c].text).trim()) {
+      await killCard(c, "لم يكتب رده في ختم الصلاح", "voted", true);
+      missingWriters.push(`#${c}`);
+    }
+  }
+
+  if (missingWriters.length) {
+    await sysMsg(`💀 تم إقصاء الصالحين الذين لم يكتبوا ردهم في ختم الصلاح: ${missingWriters.join("، ")}.`);
+  }
+  if (await checkWinner()) return;
+
+  await sysMsg("✋ انتقل المضيف إلى مرحلة تقييم شيخ الصالحين.");
+  await metaUpdate({
+    phase: "sealjudge",
+    phaseEndTime: 0,
+    sealEvalSignal: null,
+    banner: { id: Date.now(), icon: "✨", text: "تقييم شيخ الصالحين", sub: "بانتظار اعتماد التقييم" }
+  });
 }
 
 async function judgeSeal(c, ok) {
@@ -1149,7 +1171,9 @@ function renderSeal() {
   const board = document.getElementById("seal-board"), writeBox = document.getElementById("seal-write"), list = document.getElementById("seal-list"), evalAct = document.getElementById("sheikh-eval-actions"), warnEl = document.getElementById("seal-eval-warn");
   if (!meta || !SEAL_PHASES.includes(meta.phase)) { board.classList.add("hidden"); return; }
   board.classList.remove("hidden");
-  const roleNow = mySecret?.role, sheikhNow = isSheikh || roleNow === "sheikh", inSealQueue = toArr(meta.sealQueue).includes(myCard);
+  const roleNow = mySecret?.role, sheikhNow = isSheikh || roleNow === "sheikh";
+  const queueNums = toArr(meta.sealQueue).map(x => parseInt(x, 10));
+  const inSealQueue = queueNums.includes(Number(myCard)) || (roleNow === "sheikh" && meta.phase === "seal");
   writeBox.classList.toggle("hidden", !(meta.phase === "seal" && myCard && slots[myCard]?.alive && roleNow && SEAL_WRITER_ROLES.includes(roleNow) && inSealQueue));
   const canEval = sheikhNow && meta.phase === "sealjudge";
   evalAct.classList.toggle("hidden", !canEval);
@@ -1168,9 +1192,9 @@ function renderSeal() {
 }
 
 async function sendSeal() {
-  const t = document.getElementById("seal-inp").value.trim(); if (!t || !myCard) return;
+  const t = document.getElementById("seal-inp").value.trim(); if (!t || !myCard || meta?.phase !== "seal") return;
   try { await db.ref(`rooms/${roomCode}/seal/${myCard}/text`).set(t); toast("تم الإرسال", "ok"); }
-  catch (e) { toast("فشل إرسال الرد: " + e.message, "err", 4000); }
+  catch (e) { toast("فشل إرسال الرد (تحقق من قواعد Firebase للشيخ): " + e.message, "err", 4500); }
 }
 
 async function startDiscussion(cyc, silenced) {
