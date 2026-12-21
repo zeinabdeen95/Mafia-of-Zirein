@@ -847,36 +847,47 @@ function openRemoveSeatModal() {
   if (!canManageSeats()) return toast("يمكن تقليل المقاعد بعد انتهاء الجيم أو قبل البدء فقط", "err");
   const curr = sanitizeCount(meta.maxPlayers || 4);
   if (curr <= 4) return toast("الحد الأدنى 4 مقاعد", "err");
-  const list = document.getElementById("act-list"); list.innerHTML = "";
-  document.getElementById("act-title").textContent = "➖ اختر لاعباً لإخراجه وتقليل المقاعد";
+
+  const list = document.getElementById("act-list");
+  list.innerHTML = "";
+  document.getElementById("act-title").textContent = "➖ اختر رقم المقعد المراد حذفه";
+  document.getElementById("act-sub").textContent = "سيتم تقليل عدد المقاعد وإعادة ترتيب المقاعد المتبقية.";
+
   for (let i = 1; i <= curr; i++) {
     const s = slots[i];
-    if (!s?.uid) continue;
     const b = document.createElement("button");
-    b.className = "btn btn-red";
-    b.textContent = `#${i} - ${s.name}`;
-    b.onclick = async () => { closeModal("action-modal"); await removePlayerAndShrinkSeats(i); };
+    b.type = "button";
+    b.className = s?.uid ? "btn btn-red" : "btn btn-outline";
+    b.textContent = s?.uid ? `مقعد #${i} — ${s.name} (سيخرج)` : `مقعد #${i} — متاح (فارغ)`;
+    b.onclick = async () => {
+      closeModal("action-modal");
+      await removeSeatByNumber(i);
+    };
     list.appendChild(b);
   }
   showModal("action-modal");
 }
 
-async function removePlayerAndShrinkSeats(targetCard) {
+async function removeSeatByNumber(targetSeat) {
   if (!canManageSeats()) return;
   const curr = sanitizeCount(meta.maxPlayers || 4);
-  if (curr <= 4) return;
-  const targetSlot = slots[targetCard];
+  if (curr <= 4 || targetSeat < 1 || targetSeat > curr) return;
+
+  const targetSlot = slots[targetSeat];
   const removedUid = targetSlot?.uid || null;
 
   const remaining = [];
   for (let i = 1; i <= curr; i++) {
-    if (i === targetCard) continue;
+    if (i === targetSeat) continue;
     if (slots[i]?.uid) remaining.push(slots[i]);
   }
-  const newSlots = {};
-  remaining.forEach((p, idx) => { newSlots[idx + 1] = { ...p, alive: true, revealedRole: null }; });
-  const nextMax = curr - 1;
 
+  const newSlots = {};
+  remaining.forEach((p, idx) => {
+    newSlots[idx + 1] = { ...p, alive: true, revealedRole: null };
+  });
+
+  const nextMax = curr - 1;
   await db.ref(`rooms/${roomCode}/slots`).set(newSlots);
   await metaUpdate({
     maxPlayers: nextMax,
@@ -885,10 +896,16 @@ async function removePlayerAndShrinkSeats(targetCard) {
     removedFromSeatAt: removedUid ? Date.now() : null
   });
 
-  if (targetSlot?.uid) {
-    await sysMsg(`🚪 تم إخراج ${targetSlot.name} (#${targetCard}) وتقليل عدد المقاعد إلى ${nextMax} (يمكنه العودة لاحقاً).`);
+  if (removedUid) {
+    await sysMsg(`🚪 تم حذف المقعد #${targetSeat} وإخراج ${targetSlot.name} وتقليل عدد المقاعد إلى ${nextMax} (يمكنه العودة لاحقاً).`);
+  } else {
+    await sysMsg(`➖ تم حذف المقعد الفارغ #${targetSeat} وتقليل عدد المقاعد إلى ${nextMax}.`);
   }
   toast(`تم تقليل المقاعد إلى ${nextMax}`, "ok");
+}
+
+async function removePlayerAndShrinkSeats(targetCard) {
+  return removeSeatByNumber(targetCard);
 }
 
 async function resetAllScoresAndEndGame() {
