@@ -426,6 +426,7 @@ const NIGHT_SECS = 30, SEAL_PHASES = ["seal", "sealjudge"], VOTE_PHASES = ["voti
 
 let uid = null, myName = "", roomCode = null, isHost = false, isSheikh = false, hostListenersReady = false;
 let meta = null, slots = {}, scores = {}, stats = {}, publicDeck = null, origDeck = null, judgeWord = null, sealData = {};
+let currentSealDealId = null;
 let myCard = null, mySecret = null, timerId = null, lastBannerId = null, firstMetaSeen = false;
 let lastRevengePromptId = null, kickedHandled = false, seatRemovedHandled = false, summaryShownId = null, bannerHideTimeout = null;
 let lastHandledSignalAt = 0, lastHandledSealEvalAt = 0, busy = false, matchTracker = {};
@@ -436,6 +437,20 @@ const toArr = x => Array.isArray(x) ? x.filter(v => v != null) : Object.values(x
 const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const showModal = id => document.getElementById(id).classList.add("show");
 const closeModal = id => document.getElementById(id).classList.remove("show");
+
+function clearSealLocal(nextDealId = null) {
+  sealData = {};
+  currentSealDealId = nextDealId;
+  const list = document.getElementById("seal-list");
+  const inp = document.getElementById("seal-inp");
+  const warnEl = document.getElementById("seal-eval-warn");
+  if (list) list.innerHTML = "";
+  if (inp) inp.value = "";
+  if (warnEl) {
+    warnEl.textContent = "";
+    warnEl.classList.add("hidden");
+  }
+}
 
 function toast(msg, type = "", ms = 3000) {
   const el = document.createElement("div"); el.className = `toast ${type}`; el.textContent = msg;
@@ -514,7 +529,17 @@ function enterRoom() {
   db.ref(`rooms/${roomCode}/slots`).on("value", s => { slots = s.val() || {}; detectMyCard(); renderGrid(); renderHostInfo(); renderNightStatus(); renderMafiaChatAccess(); updateGuessBtn(); });
   db.ref(`rooms/${roomCode}/scores`).on("value", s => { scores = s.val() || {}; renderGrid(); });
   db.ref(`rooms/${roomCode}/stats`).on("value", s => { stats = s.val() || {}; });
-  db.ref(`rooms/${roomCode}/seal`).on("value", s => { sealData = s.val() || {}; renderSeal(); });
+  db.ref(`rooms/${roomCode}/seal`).on("value", s => {
+    const raw = s.val() || {};
+    const activeDeal = meta?.dealId || currentSealDealId;
+    if (activeDeal && raw._dealId && raw._dealId !== activeDeal) {
+      sealData = {};
+    } else {
+      const { _dealId, ...entries } = raw;
+      sealData = entries;
+    }
+    renderSeal();
+  });
   db.ref(`rooms/${roomCode}/chat`).limitToLast(160).on("child_added", s => addChat(s.val()));
   db.ref(`rooms/${roomCode}/secrets/${uid}`).on("value", s => {
     const d = s.val(); if (!d?.role) return;
@@ -805,7 +830,7 @@ function onMetaChange() {
 
   if (meta.dealId && meta.dealId !== lastSeenDealId) {
     lastSeenDealId = meta.dealId;
-    document.getElementById("seal-inp").value = "";
+    clearSealLocal(meta.dealId);
   }
 
   document.body.classList.toggle("night-mode", meta.phase === "night");
@@ -1131,11 +1156,12 @@ async function startOrResetGame() {
   if (joined.length < 4) return toast("يلزم 4 لاعبين على الأقل", "err");
   const btn = document.getElementById("btn-start-game"); if (btn) btn.disabled = true;
 
+  const dealId = Date.now();
+  clearSealLocal(dealId);
+  lastSeenDealId = dealId;
+
   const wasAbortedMidGame = meta.phase !== "lobby" && !meta.gameEnded;
   busy = false; lastHandledSignalAt = 0; lastHandledSealEvalAt = 0; lastNightStatusKey = ""; matchTracker = {};
-  sealData = {};
-  document.getElementById("seal-list").innerHTML = "";
-  document.getElementById("seal-inp").value = "";
 
   try {
     if (wasAbortedMidGame) {
@@ -1145,7 +1171,7 @@ async function startOrResetGame() {
       await sysMsg("↩️ تم إلغاء الجيم السابق لبدء قرعة جديدة ولم يُحتسب في جداول النقاط.");
     }
 
-    const dealId = Date.now(), n = joined.length, mafiaCount = Math.min(maxMafiaFor(n), meta.mafiaCount || 1);
+    const n = joined.length, mafiaCount = Math.min(maxMafiaFor(n), meta.mafiaCount || 1);
     const roles = [];
     if (mafiaCount >= 1) roles.push("mafia_sniper");
     if (mafiaCount >= 2) roles.push("mafia_silencer");
@@ -1165,7 +1191,7 @@ async function startOrResetGame() {
     const sniperOwnerUid = sniperOwnerCard ? slots[sniperOwnerCard]?.uid || null : null;
 
     const baseRef = db.ref(`rooms/${roomCode}`);
-    await baseRef.child("seal").remove().catch(() => {});
+    await baseRef.child("seal").set({ _dealId: dealId });
     await baseRef.child("secrets/_deck").set(deckMap);
     await baseRef.child("secrets/_orig").set(deckMap);
     await baseRef.child("secrets/_word").set(wordObj);
@@ -1211,7 +1237,8 @@ async function startOrResetGame() {
 
 async function startSealJudge() {
   const snap = await db.ref(`rooms/${roomCode}/seal`).once("value").catch(() => null);
-  const latestSeal = snap?.val() || sealData || {};
+  const rawSeal = snap?.val() || {};
+  const latestSeal = (rawSeal._dealId && meta?.dealId && rawSeal._dealId !== meta.dealId) ? {} : rawSeal;
   const queue = toArr(meta.sealQueue).map(c => parseInt(c, 10));
   const missingWriters = [];
 
@@ -1238,7 +1265,11 @@ async function judgeSeal(c, ok) {
   const sheikhNow = isSheikh || mySecret?.role === "sheikh";
   if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
   if (!sheikhNow) return toast("التقييم لشيخ الصالحين فقط", "err");
-  try { await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(Boolean(ok)); }
+  try {
+    await db.ref(`rooms/${roomCode}/seal/_dealId`).set(meta.dealId);
+    await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(Boolean(ok));
+    await db.ref(`rooms/${roomCode}/seal/${c}/dealId`).set(meta.dealId);
+  }
   catch (e) { toast("رفضت القواعد التقييم: " + e.message, "err", 4500); }
 }
 
@@ -1255,7 +1286,8 @@ async function submitSheikhEvaluation() {
 
 async function finishSeal() {
   const snap = await db.ref(`rooms/${roomCode}/seal`).once("value").catch(() => null);
-  const latestSeal = snap?.val() || sealData || {};
+  const rawSeal = snap?.val() || {};
+  const latestSeal = (rawSeal._dealId && meta?.dealId && rawSeal._dealId !== meta.dealId) ? {} : rawSeal;
   const expelled = [];
   for (const c of toArr(meta.sealQueue)) {
     if (!slots[c]?.alive) continue;
@@ -1271,9 +1303,15 @@ async function finishSeal() {
 
 function renderSeal() {
   const board = document.getElementById("seal-board"), writeBox = document.getElementById("seal-write"), list = document.getElementById("seal-list"), evalAct = document.getElementById("sheikh-eval-actions"), warnEl = document.getElementById("seal-eval-warn");
-  const order = toArr(meta?.sealOrder);
-  const hasSealContent = order.length > 0 || Object.keys(sealData || {}).length > 0;
-  if (!meta || meta.phase === "lobby" || !hasSealContent) {
+  const isSealPhase = meta?.phase === "seal" || meta?.phase === "sealjudge";
+  const order = isSealPhase ? toArr(meta?.sealOrder) : [];
+  const validEntries = Object.entries(sealData || {}).filter(([k, v]) => {
+    if (k === "_dealId" || !v || typeof v !== "object") return false;
+    if (meta?.dealId && v.dealId && v.dealId !== meta.dealId) return false;
+    return true;
+  });
+  const hasSealContent = Boolean(meta && meta.phase !== "lobby" && (order.length > 0 || validEntries.length > 0));
+  if (!hasSealContent) {
     board.classList.add("hidden");
     list.innerHTML = "";
     return;
@@ -1293,7 +1331,7 @@ function renderSeal() {
     warnEl.classList.toggle("hidden", unevaluated.length === 0);
   }
 
-  const cardsToShow = order.length ? order : Object.keys(sealData || {});
+  const cardsToShow = order.length ? order : validEntries.map(([k]) => k);
   list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">تلميحات الصالحين</div>` + cardsToShow.map((c, i) => {
     const e = sealData[c];
     const badge = e?.ok === true ? `<div style="font-size:0.75rem; color:#34d399;">✓ يرتبط</div>` : e?.ok === false ? `<div style="font-size:0.75rem; color:#f87171;">✗ لا يرتبط</div>` : "";
@@ -1304,7 +1342,11 @@ function renderSeal() {
 
 async function sendSeal() {
   const t = document.getElementById("seal-inp").value.trim(); if (!t || !myCard || meta?.phase !== "seal") return;
-  try { await db.ref(`rooms/${roomCode}/seal/${myCard}/text`).set(t); toast("تم الإرسال", "ok"); }
+  try {
+    await db.ref(`rooms/${roomCode}/seal/_dealId`).set(meta.dealId);
+    await db.ref(`rooms/${roomCode}/seal/${myCard}`).update({ text: t, dealId: meta.dealId });
+    toast("تم الإرسال", "ok");
+  }
   catch (e) { toast("فشل إرسال الرد (تحقق من قواعد Firebase للشيخ): " + e.message, "err", 4500); }
 }
 
