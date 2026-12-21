@@ -84,7 +84,7 @@
     .p-out-role { color: #f87171; font-size: 0.7rem; font-weight: 900; }
 
     .chat-log { background: #080d1a; border: 1px solid var(--border); border-radius: 10px; height: 210px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px; }
-    .msg { background: var(--surface); padding: 7px 10px; border-radius: 8px; border-right: 3px solid var(--gold); font-size: 0.86rem; white-space: pre-line; }
+    .msg { background: var(--surface); padding: 7px 10px; border-radius: 8px; border-right: 3px solid var(--gold); font-size: 0.86rem; white-space: pre-line; margin-bottom: 6px; }
     .msg.sys { border-right-color: var(--cyan); background: rgba(6,182,212,0.1); color: #bae6fd; font-weight: 700; }
     .msg.mafia-msg { border-right-color: var(--red); background: rgba(153,27,27,0.18); }
     .msg-meta { font-size: 0.74rem; color: var(--gold-light); font-weight: 700; margin-bottom: 2px; }
@@ -968,6 +968,9 @@ async function startOrResetGame() {
   if (joined.length < 4) return toast("يلزم 4 لاعبين على الأقل", "err");
   const btn = document.getElementById("btn-start-game"); if (btn) btn.disabled = true;
   busy = false; lastHandledSignalAt = 0; lastHandledSealEvalAt = 0; lastNightStatusKey = ""; matchTracker = {};
+  sealData = {};
+  document.getElementById("seal-list").innerHTML = "";
+  document.getElementById("seal-inp").value = "";
   try {
     const dealId = Date.now(), n = joined.length, mafiaCount = Math.min(maxMafiaFor(n), meta.mafiaCount || 1);
     const roles = [];
@@ -989,6 +992,7 @@ async function startOrResetGame() {
     const sniperOwnerUid = sniperOwnerCard ? slots[sniperOwnerCard]?.uid || null : null;
 
     const baseRef = db.ref(`rooms/${roomCode}`);
+    await baseRef.child("seal").remove().catch(() => {});
     await baseRef.child("secrets/_deck").set(deckMap);
     await baseRef.child("secrets/_orig").set(deckMap);
     await baseRef.child("secrets/_word").set(wordObj);
@@ -1015,7 +1019,6 @@ async function startOrResetGame() {
       if (SEAL_WRITER_ROLES.includes(role)) sealers.push(cNum);
     }
     await baseRef.child("slots").update(slotUpdates);
-    await baseRef.child("seal").remove().catch(() => {});
 
     const now = Date.now();
     await baseRef.child("meta").update({
@@ -1095,12 +1098,20 @@ async function finishSeal() {
 
 function renderSeal() {
   const board = document.getElementById("seal-board"), writeBox = document.getElementById("seal-write"), list = document.getElementById("seal-list"), evalAct = document.getElementById("sheikh-eval-actions"), warnEl = document.getElementById("seal-eval-warn");
-  if (!meta || !SEAL_PHASES.includes(meta.phase)) { board.classList.add("hidden"); return; }
+  const order = toArr(meta?.sealOrder);
+  const hasSealContent = order.length > 0 || Object.keys(sealData || {}).length > 0;
+  if (!meta || meta.phase === "lobby" || !hasSealContent) {
+    board.classList.add("hidden");
+    list.innerHTML = "";
+    return;
+  }
+
   board.classList.remove("hidden");
   const roleNow = mySecret?.role, sheikhNow = isSheikh || roleNow === "sheikh";
   const queueNums = toArr(meta.sealQueue).map(x => parseInt(x, 10));
   const inSealQueue = queueNums.includes(Number(myCard)) || (roleNow === "sheikh" && meta.phase === "seal");
   writeBox.classList.toggle("hidden", !(meta.phase === "seal" && myCard && slots[myCard]?.alive && roleNow && SEAL_WRITER_ROLES.includes(roleNow) && inSealQueue));
+
   const canEval = sheikhNow && meta.phase === "sealjudge";
   evalAct.classList.toggle("hidden", !canEval);
   if (canEval && warnEl) {
@@ -1108,8 +1119,9 @@ function renderSeal() {
     warnEl.textContent = `⚠️ تنبيه: تبقّى ${unevaluated.length} رد بدون تقييم.`;
     warnEl.classList.toggle("hidden", unevaluated.length === 0);
   }
-  const order = toArr(meta.sealOrder);
-  list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">✋ ردود ختم الصلاح (مجهولة بالكامل)</div>` + order.map((c, i) => {
+
+  const cardsToShow = order.length ? order : Object.keys(sealData || {});
+  list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">تلميحات الصالحين</div>` + cardsToShow.map((c, i) => {
     const e = sealData[c];
     const badge = e?.ok === true ? `<div style="font-size:0.75rem; color:#34d399;">✓ يرتبط</div>` : e?.ok === false ? `<div style="font-size:0.75rem; color:#f87171;">✗ لا يرتبط</div>` : "";
     const btns = canEval ? `<div style="margin-top:6px;"><button type="button" class="seal-btn yes ${e?.ok === true ? "active" : ""}" onclick="judgeSeal(${c},true)">✓ يرتبط</button><button type="button" class="seal-btn no ${e?.ok === false ? "active" : ""}" onclick="judgeSeal(${c},false)">✗ لا يرتبط</button></div>` : badge;
