@@ -410,7 +410,6 @@ const auth = firebase.auth(), db = firebase.database();
 
 const SEAL_AI_ENDPOINT = "https://mafia-seal-judge.zeinabdeen95.workers.dev";
 
-// مخزون كلمات جديد بالكامل ومنطقي وحسي وقابل للتورية والمجاز (بدون تكرار)
 const WORDS = [
   "المطر", "البوصلة", "الفجر", "المرآة", "الساعة", "الجسر", "الصحراء", "البحر",
   "القفل", "المفتاح", "الشمعة", "الظل", "الصدى", "الغيم", "الواحة", "المنارة",
@@ -708,19 +707,24 @@ async function triggerMafiaGuess() {
   const savedIgRem = meta.interrogation?.endTime && meta.interrogation.endTime > now ? meta.interrogation.endTime - now : 0;
 
   let acquired = false;
-  await db.ref(`rooms/${roomCode}/meta/guessState`).transaction(curr => {
-    if (curr?.used || curr?.active) return;
-    acquired = true;
-    return {
-      used: true, active: true, stage: "writing", byUid: uid,
-      isPostLoss: !Boolean(myCard && slots[myCard]?.alive),
-      deadline: now + speakMs,
-      savedPhaseRemainingMs: savedPhaseRem, savedSpeakerRemainingMs: savedSpeakerRem,
-      savedGameRemainingMs: savedGameRem, savedIgRemainingMs: savedIgRem,
-      guessText: "", aiVerdict: null, sheikhVerdict: null, aiFallbackToSheikh: false
-    };
-  });
-  if (!acquired) return toast("تم استخدام فرصة التخمين أو هي قيد التنفيذ", "err");
+  try {
+    const res = await db.ref(`rooms/${roomCode}/meta/guessState`).transaction(curr => {
+      if (curr?.used || curr?.active) return;
+      acquired = true;
+      return {
+        used: true, active: true, stage: "writing", byUid: uid,
+        isPostLoss: !Boolean(myCard && slots[myCard]?.alive),
+        deadline: now + speakMs,
+        savedPhaseRemainingMs: savedPhaseRem, savedSpeakerRemainingMs: savedSpeakerRem,
+        savedGameRemainingMs: savedGameRem, savedIgRemainingMs: savedIgRem,
+        aiVerdict: null, sheikhVerdict: null, aiFallbackToSheikh: false
+      };
+    });
+    if (!res.committed || !acquired) return toast("تم استخدام فرصة التخمين أو هي قيد التنفيذ", "err");
+  } catch (e) {
+    return toast("رفضت القواعد التخمين: " + e.message, "err", 4500);
+  }
+
   await metaUpdate({ phaseEndTime: 0, speakerEndTime: 0, postLossEndTime: 0 });
   await sysMsg("🎯 تم تفعيل زر التخمين السري — توقفت اللعبة مؤقتاً لكتابة التخمين.");
 }
