@@ -101,6 +101,7 @@
     .msg.sys { border-right-color: var(--cyan); background: rgba(6,182,212,0.1); color: #bae6fd; font-weight: 700; }
     .msg.mafia-msg { border-right-color: var(--red); background: rgba(153,27,27,0.18); }
     .msg-meta { font-size: 0.74rem; color: var(--gold-light); font-weight: 700; margin-bottom: 2px; }
+    .seal-reason { margin-top: 5px; font-size: 0.77rem; color: #fde68a; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 7px; padding: 4px 8px; }
 
     .modal { position: fixed; inset: 0; background: rgba(4, 7, 15, 0.88); z-index: 8000; display: none; align-items: center; justify-content: center; padding: 16px; }
     .modal.show { display: flex; }
@@ -253,6 +254,13 @@
           <div><label for="cfg-mafia">عدد المافيا</label><select id="cfg-mafia"></select></div>
         </div>
         <div id="mafia-hint" style="font-size:0.76rem; color:var(--muted); margin-top:6px;"></div>
+        <div class="mt-8">
+          <label for="cfg-seal-mode">تقييم ختم الصلاح</label>
+          <select id="cfg-seal-mode">
+            <option value="ai" selected>ذكي (AI) + اعتماد الشيخ للغير مرتبط فقط</option>
+            <option value="sheikh">تقليدي (الشيخ يقيّم جميع الردود)</option>
+          </select>
+        </div>
         <div class="grid-3 mt-8">
           <div><label for="cfg-mins">وقت الجيم (د)</label><input type="number" id="cfg-mins" value="45" min="1" max="120"></div>
           <div><label for="cfg-secs">وقت الحديث (ث)</label><input type="number" id="cfg-secs" value="55" min="10" max="180"></div>
@@ -394,6 +402,8 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.database();
 
+const SEAL_AI_ENDPOINT = "https://mafia-seal-judge.zeinabdeen95.workers.dev";
+
 const WORDS = [
   "الأهرامات", "البركان", "الشعاع", "الظل", "الواحة", "الصدى", "الكوكب", "الناي",
   "الجزيرة", "الدفة", "السحابة", "الرمح", "الحجر", "الدرع", "المرفأ", "الشراع",
@@ -425,8 +435,8 @@ const PHASE_LABEL = {
 const NIGHT_SECS = 30, SEAL_PHASES = ["seal", "sealjudge"], VOTE_PHASES = ["voting", "guillotine"];
 
 let uid = null, myName = "", roomCode = null, isHost = false, isSheikh = false, hostListenersReady = false;
-let meta = null, slots = {}, scores = {}, stats = {}, publicDeck = null, origDeck = null, judgeWord = null, sealData = {};
-let currentSealDealId = null;
+let meta = null, slots = {}, scores = {}, stats = {}, publicDeck = null, origDeck = null, judgeWord = null, sealData = {}, sealReasons = {};
+let currentSealDealId = null, sealReasonsListenerAttached = false;
 let myCard = null, mySecret = null, timerId = null, lastBannerId = null, firstMetaSeen = false;
 let lastRevengePromptId = null, kickedHandled = false, seatRemovedHandled = false, summaryShownId = null, bannerHideTimeout = null;
 let lastHandledSignalAt = 0, lastHandledSealEvalAt = 0, busy = false, matchTracker = {};
@@ -438,8 +448,13 @@ const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>'
 const showModal = id => document.getElementById(id).classList.add("show");
 const closeModal = id => document.getElementById(id).classList.remove("show");
 
+function isMafiaViewerNow() {
+  return Boolean((mySecret && (mySecret.isHint === true || isMafiaRole(mySecret.role))) || (myCard && isMafiaRole(publicDeck?.[myCard])));
+}
+
 function clearSealLocal(nextDealId = null) {
   sealData = {};
+  sealReasons = {};
   currentSealDealId = nextDealId;
   const list = document.getElementById("seal-list");
   const inp = document.getElementById("seal-inp");
@@ -450,6 +465,25 @@ function clearSealLocal(nextDealId = null) {
     warnEl.textContent = "";
     warnEl.classList.add("hidden");
   }
+}
+
+function attachSealReasonsListener() {
+  if (sealReasonsListenerAttached || !roomCode || isMafiaViewerNow()) return;
+  sealReasonsListenerAttached = true;
+  db.ref(`rooms/${roomCode}/sealReasons`).on("value", s => {
+    const raw = s.val() || {};
+    const activeDeal = meta?.dealId || currentSealDealId;
+    if (activeDeal && raw._dealId && raw._dealId !== activeDeal) {
+      sealReasons = {};
+    } else {
+      const { _dealId, ...reasons } = raw;
+      sealReasons = reasons;
+    }
+    renderSeal();
+  }, () => {
+    sealReasons = {};
+    renderSeal();
+  });
 }
 
 function toast(msg, type = "", ms = 3000) {
@@ -489,12 +523,13 @@ async function createRoom() {
     if (!auth.currentUser) await auth.signInAnonymously(); uid = auth.currentUser.uid;
     const maxPlayers = sanitizeCount(document.getElementById("cfg-max").value);
     const mafiaCount = Math.min(maxMafiaFor(maxPlayers), parseInt(document.getElementById("cfg-mafia").value, 10) || 1);
+    const sealJudgeMode = document.getElementById("cfg-seal-mode")?.value === "sheikh" ? "sheikh" : "ai";
     const gameMins = Math.min(120, Math.max(1, parseInt(document.getElementById("cfg-mins").value, 10) || 45));
     const speakSecs = Math.min(180, Math.max(10, parseInt(document.getElementById("cfg-secs").value, 10) || 55));
     const voteSecs = Math.min(120, Math.max(10, parseInt(document.getElementById("cfg-vote").value, 10) || 20));
     const code = genCode();
     await db.ref(`rooms/${code}/meta`).set({
-      hostUid: uid, hostName: name, maxPlayers, mafiaCount, gameMins, speakSecs, voteSecs,
+      hostUid: uid, hostName: name, maxPlayers, mafiaCount, sealJudgeMode, gameMins, speakSecs, voteSecs,
       roomRounds: 0, currentRoundNum: 0, interrogationCount: 0, nightCount: 0, cycle: 1, phase: "lobby", gameEnded: false, winnerTeam: null,
       gameEndTime: 0, activeSpeakerUid: null, speakerEndTime: 0, phaseEndTime: 0,
       turnQueue: [], spokenCards: null, votes: null, lastVotes: null, candidates: null,
@@ -545,6 +580,11 @@ function enterRoom() {
     const d = s.val(); if (!d?.role) return;
     const isNew = !mySecret || mySecret.dealId !== d.dealId;
     mySecret = d; isSheikh = d.role === "sheikh";
+    if (isMafiaViewerNow()) {
+      sealReasons = {};
+    } else {
+      attachSealReasonsListener();
+    }
     renderTownWordBanner();
     if (isNew) showRoleModal();
     updateNightBtn(); updateGuessBtn(); renderMafiaChatAccess(); renderSeal(); renderHostInfo(); if (meta) onMetaChange();
@@ -827,6 +867,7 @@ function onMetaChange() {
   if (meta.kicked?.[uid] && !kickedHandled) { kickedHandled = true; toast("🚫 تم طردك من الغرفة", "err", 4000); setTimeout(() => location.reload(), 1500); return; }
   if (meta.removedFromSeatUid === uid && !seatRemovedHandled) { seatRemovedHandled = true; toast("🚪 تم إخراجك بسبب تقليل عدد المقاعد، يمكنك الدخول مجدداً في جولة قادمة.", "ok", 4000); setTimeout(() => location.reload(), 1200); return; }
   isHost = meta.hostUid === uid; ensureHostListeners();
+  if (!isMafiaViewerNow()) attachSealReasonsListener();
 
   if (meta.dealId && meta.dealId !== lastSeenDealId) {
     lastSeenDealId = meta.dealId;
@@ -1192,6 +1233,7 @@ async function startOrResetGame() {
 
     const baseRef = db.ref(`rooms/${roomCode}`);
     await baseRef.child("seal").set({ _dealId: dealId });
+    await baseRef.child("sealReasons").set({ _dealId: dealId });
     await baseRef.child("secrets/_deck").set(deckMap);
     await baseRef.child("secrets/_orig").set(deckMap);
     await baseRef.child("secrets/_word").set(wordObj);
@@ -1235,6 +1277,18 @@ async function startOrResetGame() {
   finally { if (btn) btn.disabled = false; }
 }
 
+async function evaluateSealWithAi(word, entries) {
+  const res = await fetch(SEAL_AI_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ word, entries })
+  });
+  if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
+  const list = await res.json();
+  if (!Array.isArray(list)) throw new Error("Invalid AI response");
+  return list;
+}
+
 async function startSealJudge() {
   const snap = await db.ref(`rooms/${roomCode}/seal`).once("value").catch(() => null);
   const rawSeal = snap?.val() || {};
@@ -1257,18 +1311,61 @@ async function startSealJudge() {
   }
   if (await checkWinner()) return;
 
-  await sysMsg("✋ انتقل المضيف إلى مرحلة تقييم شيخ الصالحين.");
-  await metaUpdate({ phase: "sealjudge", phaseEndTime: 0, sealEvalSignal: null, banner: { id: Date.now(), icon: "✨", text: "تقييم شيخ الصالحين", sub: "بانتظار اعتماد التقييم" } });
+  const isAiMode = (meta.sealJudgeMode || "ai") === "ai";
+  const wordSnap = await db.ref(`rooms/${roomCode}/secrets/_word/word`).once("value").catch(() => null);
+  const secretWord = wordSnap?.val() || judgeWord?.word || "";
+
+  if (isAiMode && secretWord) {
+    const entries = queue
+      .filter(c => slots[c]?.alive && latestSeal[c]?.text)
+      .map(c => ({ card: c, text: String(latestSeal[c].text).trim() }));
+
+    if (entries.length) {
+      try {
+        const verdicts = await evaluateSealWithAi(secretWord, entries);
+        const sealUpdates = { _dealId: meta.dealId };
+        const reasonsUpdates = { _dealId: meta.dealId };
+        const verdictMap = new Map(verdicts.map(v => [Number(v.card), v]));
+
+        for (const entry of entries) {
+          const v = verdictMap.get(entry.card);
+          if (!v || typeof v.ok !== "boolean") continue;
+          sealUpdates[`${entry.card}/ok`] = v.ok;
+          sealUpdates[`${entry.card}/aiVerdict`] = v.ok ? "linked" : "unlinked";
+          sealUpdates[`${entry.card}/dealId`] = meta.dealId;
+          if (!v.ok && v.reason) {
+            reasonsUpdates[entry.card] = String(v.reason).trim().slice(0, 140);
+          } else {
+            reasonsUpdates[entry.card] = null;
+          }
+        }
+        await db.ref(`rooms/${roomCode}/seal`).update(sealUpdates);
+        await db.ref(`rooms/${roomCode}/sealReasons`).update(reasonsUpdates);
+        await sysMsg("🤖 تم تقييم ردود ختم الصلاح آلياً — بانتظار اعتماد شيخ الصالحين للردود غير المرتبطة.");
+      } catch (err) {
+        await sysMsg("⚠️ تعذّر التقييم الآلي لختم الصلاح — انتقل التقييم يدوياً إلى شيخ الصالحين.");
+      }
+    }
+  }
+
+  await metaUpdate({ phase: "sealjudge", phaseEndTime: 0, sealEvalSignal: null, banner: { id: Date.now(), icon: "✨", text: "تقييم شيخ الصالحين", sub: isAiMode ? "مراجعة الردود غير المرتبطة والاعتماد" : "بانتظار اعتماد التقييم" } });
 }
 
 async function judgeSeal(c, ok) {
   const sheikhNow = isSheikh || mySecret?.role === "sheikh";
   if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
   if (!sheikhNow) return toast("التقييم لشيخ الصالحين فقط", "err");
+  const isAiMode = (meta.sealJudgeMode || "ai") === "ai";
+  if (isAiMode && sealData[c]?.ok !== false) {
+    return toast("في الوضع الذكي، قرار الشيخ مخصص للردود غير المرتبطة فقط", "err");
+  }
   try {
     await db.ref(`rooms/${roomCode}/seal/_dealId`).set(meta.dealId);
     await db.ref(`rooms/${roomCode}/seal/${c}/ok`).set(Boolean(ok));
     await db.ref(`rooms/${roomCode}/seal/${c}/dealId`).set(meta.dealId);
+    if (ok && isHost) {
+      await db.ref(`rooms/${roomCode}/sealReasons/${c}`).remove().catch(() => {});
+    }
   }
   catch (e) { toast("رفضت القواعد التقييم: " + e.message, "err", 4500); }
 }
@@ -1319,6 +1416,8 @@ function renderSeal() {
 
   board.classList.remove("hidden");
   const roleNow = mySecret?.role, sheikhNow = isSheikh || roleNow === "sheikh";
+  const isMafiaViewer = isMafiaViewerNow();
+  const isAiMode = (meta.sealJudgeMode || "ai") === "ai";
   const queueNums = toArr(meta.sealQueue).map(x => parseInt(x, 10));
   const inSealQueue = queueNums.includes(Number(myCard)) || (roleNow === "sheikh" && meta.phase === "seal");
   writeBox.classList.toggle("hidden", !(meta.phase === "seal" && myCard && slots[myCard]?.alive && roleNow && SEAL_WRITER_ROLES.includes(roleNow) && inSealQueue));
@@ -1334,9 +1433,19 @@ function renderSeal() {
   const cardsToShow = order.length ? order : validEntries.map(([k]) => k);
   list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">تلميحات الصالحين</div>` + cardsToShow.map((c, i) => {
     const e = sealData[c];
-    const badge = e?.ok === true ? `<div style="font-size:0.75rem; color:#34d399;">✓ يرتبط</div>` : e?.ok === false ? `<div style="font-size:0.75rem; color:#f87171;">✗ لا يرتبط</div>` : "";
-    const btns = canEval ? `<div style="margin-top:6px;"><button type="button" class="seal-btn yes ${e?.ok === true ? "active" : ""}" onclick="judgeSeal(${c},true)">✓ يرتبط</button><button type="button" class="seal-btn no ${e?.ok === false ? "active" : ""}" onclick="judgeSeal(${c},false)">✗ لا يرتبط</button></div>` : badge;
-    return `<div class="msg">رد ${i + 1}: ${e?.text ? esc(e.text) : "<i>لم يصل رد</i>"}${btns}</div>`;
+    const isUnlinked = e?.ok === false;
+    const badge = e?.ok === true ? `<div style="font-size:0.75rem; color:#34d399;">✓ يرتبط</div>` : isUnlinked ? `<div style="font-size:0.75rem; color:#f87171;">✗ لا يرتبط</div>` : "";
+    const reasonText = (!isMafiaViewer && isAiMode && isUnlinked && sealReasons?.[c])
+      ? `<div class="seal-reason">السبب: ${esc(sealReasons[c])}</div>`
+      : "";
+
+    let btns = "";
+    if (canEval) {
+      if (!isAiMode || isUnlinked) {
+        btns = `<div style="margin-top:6px;"><button type="button" class="seal-btn yes ${e?.ok === true ? "active" : ""}" onclick="judgeSeal(${c},true)">✓ يرتبط</button><button type="button" class="seal-btn no ${e?.ok === false ? "active" : ""}" onclick="judgeSeal(${c},false)">✗ لا يرتبط</button></div>`;
+      }
+    }
+    return `<div class="msg">رد ${i + 1}: ${e?.text ? esc(e.text) : "<i>لم يصل رد</i>"}${badge}${reasonText}${btns}</div>`;
   }).join("");
 }
 
