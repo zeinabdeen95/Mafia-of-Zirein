@@ -735,8 +735,8 @@ async function evaluateGuessWithAi(secretWord, guessText) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mode: "guess", word: secretWord, guess: guessText })
   });
-  if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `Worker HTTP ${res.status}`);
   if (typeof data?.ok !== "boolean") throw new Error("Invalid AI guess response");
   return data.ok;
 }
@@ -750,12 +750,23 @@ async function submitGuessWord() {
 
   let aiVerdict = null, aiFallbackToSheikh = false;
   const isAiMode = (meta.sealJudgeMode || "ai") === "ai";
-  const secretWord = judgeWord?.word || mySecret?.secret || "";
+  let secretWord = judgeWord?.word || mySecret?.secret || "";
+
+  if (isAiMode && !secretWord) {
+    const wSnap = await db.ref(`rooms/${roomCode}/secrets/_word/word`).once("value").catch(() => null);
+    secretWord = wSnap?.val() || "";
+  }
 
   if (isAiMode && secretWord) {
-    try { aiVerdict = await evaluateGuessWithAi(secretWord, val); }
-    catch { aiFallbackToSheikh = true; }
-  } else aiFallbackToSheikh = true;
+    try {
+      aiVerdict = await evaluateGuessWithAi(secretWord, val);
+    } catch (err) {
+      console.warn("Guess AI fallback:", err);
+      aiFallbackToSheikh = true;
+    }
+  } else {
+    aiFallbackToSheikh = true;
+  }
 
   await db.ref(`rooms/${roomCode}/meta/guessState`).update({
     stage: "judge_sheikh", guessText: val, aiVerdict, sheikhVerdict: null, aiFallbackToSheikh, deadline: Date.now() + speakMs
@@ -1171,8 +1182,8 @@ async function startOrResetGame() {
 
 async function evaluateSealWithAi(word, entries) {
   const res = await fetch(SEAL_AI_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "seal", word, entries }) });
-  if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-  const list = await res.json();
+  const list = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(list?.error || `Worker HTTP ${res.status}`);
   if (!Array.isArray(list)) throw new Error("Invalid AI response");
   return list;
 }
@@ -1217,7 +1228,8 @@ async function startSealJudge() {
         await db.ref(`rooms/${roomCode}/sealReasons`).update(reasonsUpdates);
         aiSucceeded = true;
         await sysMsg("🤖 تم تقييم ردود ختم الصلاح آلياً — بانتظار اعتماد شيخ الصالحين للردود غير المرتبطة.");
-      } catch {
+      } catch (err) {
+        console.warn("Seal AI fallback:", err);
         await sysMsg("⚠️ تعذّر التقييم الآلي لختم الصلاح — انتقل الحكم تلقائياً إلى شيخ الصالحين.");
       }
     }
