@@ -157,10 +157,10 @@
 الهدف: لعبة جماعية حول كلمة سرية يعرفها الصالحون وتُخفى عن المافيا.
 
 🎭 الأدوار
-شيخ الصالحين ✨: يعرف الكلمة، يشارك بردّه في «ختم الصلاح»، يقيّم ردود الصالحين، يستفهم ليلاً لكشف المافيا (+2)، ويعتمد قرار التخمين النهائي أولاً.
-فتى الصالحين 🌱: يعرف الكلمة، يشارك في «ختم الصلاح»، وإذا خرج يختار مرافقاً (±3)، وينتقل إليه تحكيم التخمين إن انتهت مهلة الشيخ.
+شيخ الصالحين ✨: يعرف الكلمة، يشارك بردّك في «ختم الصلاح»، يقيّم ردود الصالحين، يستفهم ليلاً لكشف المافيا (+2)، ويعتمد قرار التخمين النهائي أولاً.
+فتى الصالحين 🌱: يعرف الكلمة، يشارك في «ختم الصلاح»، وإذا خرج يختار مرافقاً (±3)، وينتقل إليه تحكيم التخمين إن انتهت مهلة الشيخ وكان حياً.
 المسعف ✚: يعرف الكلمة، يشارك في «ختم الصلاح»، ويحمي لاعباً كل ليلة (+3).
-مواطن صالح عادي 🏠: يعرف الكلمة، يشارك بردّه في «ختم الصلاح».
+مواطن صالح عادي 🏠: يعرف الكلمة، يشارك بردّك في «ختم الصلاح».
 مافيا قناص 🎯 / ملك الصمت 🤐 / مافيا عادي 🎩: لا يعرفون الكلمة، يشاركون في الدردشة السرية والتخمين.
 
 تسلسل الجولة: ختم الصلاح ✋ ← تقييم الصالحين ✨ ← نقاش 💬 ← تصويت/مقصلة 🗳️/🪓 ← ليل 🌙 ← استجواب 🎤.</p>
@@ -427,7 +427,7 @@ const ROLES = {
   mafia:          { title: "مافيا", icon: "🎩", help: "لا تعرف الكلمة؛ تشارك في الدردشة السرية والتخمين والنقاش." },
   sheikh:         { title: "شيخ الصالحين", icon: "✨", help: "تشارك بردّك في ختم الصلاح، وتقيّم ردود الصالحين، وتستفهم ليلاً، وتعتمد قرار التخمين النهائي." },
   medic:          { title: "المسعف", icon: "✚", help: "تحمي لاعباً كل ليلة من الاغتيال." },
-  youth:          { title: "فتى الصالحين", icon: "🌱", help: "إذا خرجت تختار لاعباً يخرج معك، وينتقل إليك تحكيم التخمين إن انتهت مهلة الشيخ." },
+  youth:          { title: "فتى الصالحين", icon: "🌱", help: "إذا خرجت تختار لاعباً يخرج معك، وينتقل إليك تحكيم التخمين إن انتهت مهلة الشيخ وكان حياً." },
   citizen:        { title: "مواطن صالح", icon: "🏠", help: "تعرف الكلمة؛ اكتب ردّك في ختم الصلاح." }
 };
 
@@ -597,7 +597,7 @@ function ensureHostListeners() {
   hostListenersReady = true;
   db.ref(`rooms/${roomCode}/secrets/_deck`).on("value", s => { publicDeck = s.val() || null; renderGrid(); renderHostInfo(); renderNightStatus(); });
   db.ref(`rooms/${roomCode}/secrets/_orig`).on("value", s => { origDeck = s.val() || null; });
-  db.ref(`rooms/${roomCode}/secrets/_word`).on("value", s => { judgeWord = s.val() || null; renderHostInfo(); });
+  db.ref(`rooms/${roomCode}/secrets/_word`).on("value", s => { judgeWord = s.val() || null; renderHostInfo(); if (meta) onMetaChange(); });
 }
 
 function attachMafiaChat() {
@@ -717,7 +717,8 @@ async function triggerMafiaGuess() {
         deadline: now + speakMs,
         savedPhaseRemainingMs: savedPhaseRem, savedSpeakerRemainingMs: savedSpeakerRem,
         savedGameRemainingMs: savedGameRem, savedIgRemainingMs: savedIgRem,
-        aiVerdict: null, sheikhVerdict: null, aiFallbackToSheikh: false
+        aiVerdict: null, sheikhVerdict: null, aiFallbackToSheikh: false,
+        needsAiEval: false, aiEvalStarted: false
       };
     });
     if (!res.committed || !acquired) return toast("تم استخدام فرصة التخمين أو هي قيد التنفيذ", "err");
@@ -747,36 +748,52 @@ async function submitGuessWord() {
   const val = document.getElementById("guess-inp").value.trim();
   if (!val) return toast("اكتب التخمين أولاً", "err");
   const speakMs = (meta.speakSecs || 55) * 1000;
-
-  let aiVerdict = null, aiFallbackToSheikh = false;
   const isAiMode = (meta.sealJudgeMode || "ai") === "ai";
-  let secretWord = judgeWord?.word || mySecret?.secret || "";
-
-  if (isAiMode && !secretWord) {
-    const wSnap = await db.ref(`rooms/${roomCode}/secrets/_word/word`).once("value").catch(() => null);
-    secretWord = wSnap?.val() || "";
-  }
-
-  if (isAiMode && secretWord) {
-    try {
-      aiVerdict = await evaluateGuessWithAi(secretWord, val);
-    } catch (err) {
-      console.warn("Guess AI fallback:", err);
-      aiFallbackToSheikh = true;
-    }
-  } else {
-    aiFallbackToSheikh = true;
-  }
 
   await db.ref(`rooms/${roomCode}/meta/guessState`).update({
-    stage: "judge_sheikh", guessText: val, aiVerdict, sheikhVerdict: null, aiFallbackToSheikh, deadline: Date.now() + speakMs
+    stage: "judge_sheikh",
+    guessText: val,
+    aiVerdict: null,
+    sheikhVerdict: null,
+    aiFallbackToSheikh: !isAiMode,
+    needsAiEval: isAiMode,
+    aiEvalStarted: false,
+    deadline: Date.now() + speakMs
   });
 
-  if (aiFallbackToSheikh && isAiMode) {
-    await sysMsg(`⚠️ تعذّر التقييم الآلي للتخمين — انتقل الحكم تلقائياً إلى شيخ الصالحين. التخمين المجهول: «${val}».`);
-  } else {
-    await sysMsg(`🎯 تخمين مجهول: «${val}» | قرار AI: ${aiVerdict ? "صحيح ✅" : "خاطئ ❌"} | بانتظار قرار الشيخ.`);
+  await sysMsg(`🎯 تم إرسال تخمين مجهول: «${val}» — جاري التحكيم.`);
+}
+
+async function runHostGuessAiEval(gs) {
+  if (!isHost || !gs?.guessText) return;
+  await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiEvalStarted: true, needsAiEval: false });
+
+  const isAiMode = (meta.sealJudgeMode || "ai") === "ai";
+  const secretWord = judgeWord?.word || "";
+  if (!isAiMode || !secretWord) {
+    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiVerdict: null, aiFallbackToSheikh: true });
+    return;
   }
+
+  try {
+    const ok = await evaluateGuessWithAi(secretWord, gs.guessText);
+    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiVerdict: ok, aiFallbackToSheikh: false });
+    await sysMsg(`🤖 تقييم AI للتخمين المجهول «${gs.guessText}»: ${ok ? "صحيح ✅" : "خاطئ ❌"} (بانتظار اعتماد الشيخ).`);
+  } catch (err) {
+    console.warn("Host guess AI error:", err);
+    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiVerdict: null, aiFallbackToSheikh: true });
+    await sysMsg("⚠️ تعذّر التقييم الآلي للتخمين — انتقل الحكم تلقائياً إلى شيخ الصالحين.");
+  }
+}
+
+function isYouthAlive() {
+  const deck = publicDeck || {};
+  for (const [c, role] of Object.entries(deck)) {
+    if (role !== "youth") continue;
+    const s = slots[c];
+    if (s?.uid && s.alive && !meta?.kicked?.[s.uid]) return true;
+  }
+  return false;
 }
 
 function canJudgeGuessNow() {
@@ -802,7 +819,7 @@ async function judgeGuess(isCorrect) {
     active: false, stage: "done", sheikhVerdict: Boolean(isCorrect), verdict: isCorrect ? "correct" : "wrong", judgedAt: Date.now()
   });
 
-  await sysMsg(`⚖️ قرار الشيخ النهائي على التخمين «${gs.guessText || ""}»: ${isCorrect ? "صحيح ✅" : "خاطئ ❌"} (قرار AI كان: ${gs.aiFallbackToSheikh ? "تعذّر" : (gs.aiVerdict ? "صحيح ✅" : "خاطئ ❌")}).`);
+  await sysMsg(`⚖️ قرار الشيخ النهائي على التخمين «${gs.guessText || ""}»: ${isCorrect ? "صحيح ✅" : "خاطئ ❌"} (قرار AI كان: ${gs.aiFallbackToSheikh ? "تعذّر" : (gs.aiVerdict === true ? "صحيح ✅" : (gs.aiVerdict === false ? "خاطئ ❌" : "⏳"))}).`);
 
   const bonus = getGuessBonusByNight();
   if (gs.isPostLoss) {
@@ -826,7 +843,7 @@ async function judgeGuess(isCorrect) {
 
 async function resumeTimersAfterGuess(gs) {
   const now = Date.now();
-  const upd = { guessState: { ...(meta.guessState || {}), active: false, stage: "done" } };
+  const upd = { guessState: { ...(meta.guessState || {}), active: false, stage: "done", needsAiEval: false } };
   if (gs?.savedPhaseRemainingMs > 0) upd.phaseEndTime = now + gs.savedPhaseRemainingMs;
   if (gs?.savedSpeakerRemainingMs > 0) upd.speakerEndTime = now + gs.savedSpeakerRemainingMs;
   if (gs?.savedGameRemainingMs > 0) upd.gameEndTime = now + gs.savedGameRemainingMs;
@@ -849,7 +866,7 @@ function renderGuessPanel() {
   board.classList.toggle("hidden", !showBoard);
   if (showBoard) {
     document.getElementById("guess-board-word").textContent = `«${gs.guessText}»`;
-    const aiLabel = gs.aiFallbackToSheikh ? "⚠️ تعذّر" : (gs.aiVerdict === true ? "✅ صحيح" : (gs.aiVerdict === false ? "❌ خاطئ" : "—"));
+    const aiLabel = gs.aiFallbackToSheikh ? "⚠️ تعذّر" : (gs.aiVerdict === true ? "✅ صحيح" : (gs.aiVerdict === false ? "❌ خاطئ" : "⏳ جاري التقييم"));
     const sheikhLabel = gs.sheikhVerdict === true ? "✅ صحيح" : (gs.sheikhVerdict === false ? "❌ خاطئ" : "⏳ بانتظار الشيخ");
     document.getElementById("guess-board-ai").textContent = aiLabel;
     document.getElementById("guess-board-sheikh").textContent = sheikhLabel;
@@ -907,6 +924,9 @@ function onMetaChange() {
   if (!meta.gameEnded && meta.phase === "revenge" && meta.revengeUid === uid && meta.revengeId !== lastRevengePromptId) { lastRevengePromptId = meta.revengeId; openYouthRevenge(); }
 
   if (isHost && !meta.gameEnded) {
+    if (meta.guessState?.active && meta.guessState.stage === "judge_sheikh" && meta.guessState.needsAiEval && !meta.guessState.aiEvalStarted) {
+      runHostGuessAiEval(meta.guessState);
+    }
     if (meta.sealEvalSignal?.at && meta.sealEvalSignal.at > lastHandledSealEvalAt && meta.phase === "sealjudge") {
       lastHandledSealEvalAt = meta.sealEvalSignal.at; busy = true; finishSeal().finally(() => { busy = false; });
     } else if (meta.turnSignal?.at && meta.turnSignal.at > lastHandledSignalAt) {
@@ -1063,6 +1083,12 @@ async function handleGuessTimeout(gs) {
     if (gs.isPostLoss) { await metaUpdate({ postLossMafiaActive: false, postLossEndTime: 0 }); await endGame("town", "🏆", "فاز الصالحون!", "⌛ انتهى وقت التخمين — فاز الصالحون وانتهى الجيم!"); return; }
     await sysMsg("⌛ انتهى وقت كتابة التخمين — ضاعت الفرصة، واستُكملت اللعبة."); await resumeTimersAfterGuess(gs);
   } else if (gs.stage === "judge_sheikh") {
+    if (!isYouthAlive()) {
+      await sysMsg("⌛ انتهت مهلة الشيخ والفتى غير متاح — ضاعت فرصة التخمين، واستُكملت اللعبة.");
+      if (gs.isPostLoss) { await metaUpdate({ postLossMafiaActive: false, postLossEndTime: 0 }); await endGame("town", "🏆", "فاز الصالحون!", "🏆 فاز الصالحون وانتهى الجيم!"); }
+      else await resumeTimersAfterGuess(gs);
+      return;
+    }
     await sysMsg("⌛ لم يجب شيخ الصالحين خلال مهلة الحكم — انتقل التحكيم تلقائياً إلى فتى الصالحين.");
     await db.ref(`rooms/${roomCode}/meta/guessState`).update({ stage: "judge_youth", deadline: Date.now() + speakMs });
   } else if (gs.stage === "judge_youth") {
