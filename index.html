@@ -879,7 +879,7 @@ async function judgeGuess(isCorrect) {
 async function applyGuessJudgmentOnHost(sig) {
   if (!isHost || !sig) return;
   const sigAt = Number(sig.at || sig.judgedAt || Date.now());
-  if (sigAt <= lastHandledGuessJudgeAt && meta?.gameEnded) return;
+  if (sigAt <= lastHandledGuessJudgeAt && meta?.summary) return;
   lastHandledGuessJudgeAt = Math.max(lastHandledGuessJudgeAt, sigAt);
 
   const isCorrect = Boolean(sig.isCorrect);
@@ -887,21 +887,21 @@ async function applyGuessJudgmentOnHost(sig) {
   const guessText = String(sig.guessText || meta?.guessState?.guessText || "");
   const aiStatus = String(sig.aiStatus || "—");
   const bonus = getGuessBonusByNight();
-  const lockedWinner = isPostLoss ? "town" : (isCorrect ? "mafia" : null);
   const shouldEndNow = isPostLoss || isCorrect;
 
   clearGuessInput();
 
+  // لا نغلق gameEnded قبل endGame حتى لا يتوقف احتساب النقاط وتوليد الملخص
   await metaUpdate({
-    phase: shouldEndNow ? "game_over" : meta.phase,
-    gameEnded: shouldEndNow ? true : false,
-    winnerTeam: shouldEndNow ? lockedWinner : null,
     postLossMafiaActive: isPostLoss ? false : Boolean(meta.postLossMafiaActive),
     postLossEndTime: 0,
     phaseEndTime: shouldEndNow ? 0 : meta.phaseEndTime,
     speakerEndTime: shouldEndNow ? 0 : meta.speakerEndTime,
     gameEndTime: shouldEndNow ? 0 : meta.gameEndTime,
-    guessJudgeSignal: null
+    guessJudgeSignal: null,
+    guessState: meta.guessState
+      ? { ...meta.guessState, active: false, needsAiEval: false, stage: "done", sheikhVerdict: isCorrect, verdict: isCorrect ? "correct" : "wrong", judgedAt: sigAt }
+      : null
   });
 
   await sysMsg(
@@ -917,7 +917,7 @@ async function applyGuessJudgmentOnHost(sig) {
         "فاز الصالحون!",
         `🎯 تخمين المافيا صحيح بعد إقصاء آخر مافيا — مُنحت المافيا نقاط التخمين فقط (+${bonus} حسب الليل) دون قلب النتيجة، وفاز الصالحون!`,
         0,
-        { skipWinBonus: true, lockedWinner: "town" }
+        { skipWinBonus: true, lockedWinner: "town", forceFinalize: true }
       );
     } else {
       await endGame(
@@ -926,7 +926,7 @@ async function applyGuessJudgmentOnHost(sig) {
         "فاز الصالحون!",
         "❌ تخمين المافيا خاطئ بعد إقصاء آخر مافيا — فاز الصالحون وانتهى الجيم!",
         0,
-        { skipWinBonus: true, lockedWinner: "town" }
+        { skipWinBonus: true, lockedWinner: "town", forceFinalize: true }
       );
     }
     return;
@@ -938,7 +938,8 @@ async function applyGuessJudgmentOnHost(sig) {
       "🎯",
       "فازت المافيا بالتخمين!",
       `🎯 تخمين المافيا صحيح بقرار الشيخ! فازت المافيا (+5) مع نقاط التخمين (+${bonus}).`,
-      bonus
+      bonus,
+      { lockedWinner: "mafia", forceFinalize: true }
     );
   } else {
     await sysMsg("❌ اعتمد الشيخ التخمين كخاطئ — ضاعت فرصة التخمين، واستُكملت اللعبة.");
@@ -1157,7 +1158,7 @@ function tick(now) {
     const left = Math.max(0, Math.ceil((meta.postLossEndTime - now) / 1000));
     spBanner.classList.remove("hidden"); spLbl.textContent = "فرصة المافيا"; spTxt.textContent = `${left}ث`; spWho.textContent = "🏆 فاز الصالحون — مهلة تخمين المافيا للنقاط"; btnEnd.classList.add("hidden");
     updateChatLock();
-    if (isHost && !busy && now >= meta.postLossEndTime) { busy = true; metaUpdate({ postLossMafiaActive: false, postLossEndTime: 0 }).then(() => endGame("town", "🏆", "فاز الصالحون!", "🏆 انتهت مهلة فرصة تخمين المافيا — فاز الصالحون وانتهى الجيم!", 0, { skipWinBonus: true, lockedWinner: "town" })).finally(() => { busy = false; }); }
+    if (isHost && !busy && now >= meta.postLossEndTime) { busy = true; metaUpdate({ postLossMafiaActive: false, postLossEndTime: 0 }).then(() => endGame("town", "🏆", "فاز الصالحون!", "🏆 انتهت مهلة فرصة تخمين المافيا — فاز الصالحون وانتهى الجيم!", 0, { skipWinBonus: true, lockedWinner: "town", forceFinalize: true })).finally(() => { busy = false; }); }
     return;
   }
 
@@ -1201,14 +1202,14 @@ async function handleGuessTimeout(gs) {
   const speakMs = (meta.speakSecs || 55) * 1000;
   if (gs.stage === "writing") {
     if (gs.isPostLoss) {
-      await endGame("town", "🏆", "فاز الصالحون!", "⌛ انتهى وقت التخمين — فاز الصالحون وانتهى الجيم!", 0, { skipWinBonus: true, lockedWinner: "town" });
+      await endGame("town", "🏆", "فاز الصالحون!", "⌛ انتهى وقت التخمين — فاز الصالحون وانتهى الجيم!", 0, { skipWinBonus: true, lockedWinner: "town", forceFinalize: true });
       return;
     }
     await sysMsg("⌛ انتهى وقت كتابة التخمين — ضاعت الفرصة، واستُكملت اللعبة."); await resumeTimersAfterGuess(gs);
   } else if (gs.stage === "judge_sheikh") {
     if (!isYouthAlive()) {
       await sysMsg("⌛ انتهت مهلة الشيخ والفتى غير متاح — ضاعت فرصة التخمين، واستُكملت اللعبة.");
-      if (gs.isPostLoss) await endGame("town", "🏆", "فاز الصالحون!", "🏆 فاز الصالحون وانتهى الجيم!", 0, { skipWinBonus: true, lockedWinner: "town" });
+      if (gs.isPostLoss) await endGame("town", "🏆", "فاز الصالحون!", "🏆 فاز الصالحون وانتهى الجيم!", 0, { skipWinBonus: true, lockedWinner: "town", forceFinalize: true });
       else await resumeTimersAfterGuess(gs);
       return;
     }
@@ -1777,7 +1778,7 @@ async function checkWinner() {
       await sysMsg(`🏆 تم إقصاء آخر أعضاء المافيا — فاز الصالحون! وفُتحت فرصة للمافيا لمدة ${Math.round(speakMs / 1000)} ثانية للحصول على نقاط التخمين فقط.`);
       return true;
     }
-    await endGame("town", "🏆", "فاز الصالحون!", "🏆 انتهى الجيم — فاز الصالحون!", 0, { skipWinBonus: true, lockedWinner: "town" }); return true;
+    await endGame("town", "🏆", "فاز الصالحون!", "🏆 انتهى الجيم — فاز الصالحون!", 0, { skipWinBonus: true, lockedWinner: "town", forceFinalize: true }); return true;
   }
   if (nonMafiaAlive <= origMafia) { await endGame("mafia", "🎩", "فازت المافيا!", "🎩 انتهى الجيم — فازت المافيا!"); return true; }
   return false;
@@ -1786,7 +1787,7 @@ async function checkWinner() {
 async function endGame(winnerTeam, icon, text, sysText, mafiaBonus = 0, opts = {}) {
   if (!isHost) return;
   const finalWinner = opts.lockedWinner || winnerTeam;
-  if (meta?.gameEnded && !opts.lockedWinner) return;
+  if (meta?.gameEnded && meta?.summary && !opts.forceFinalize) return;
 
   const deck = origDeck || publicDeck || {}, revealedRoles = [];
   for (const [c, s] of Object.entries(slots)) {
@@ -1801,8 +1802,12 @@ async function endGame(winnerTeam, icon, text, sysText, mafiaBonus = 0, opts = {
     const winDelta = opts.skipWinBonus ? 0 : (won ? 5 : 0);
     const delta = winDelta + guessDelta;
 
-    if (won && !opts.skipWinBonus) await recordEvent(s.uid, "wins", delta, guessDelta);
-    else if (delta) await recordEvent(s.uid, null, delta, guessDelta);
+    try {
+      if (won && !opts.skipWinBonus) await recordEvent(s.uid, "wins", delta, guessDelta);
+      else if (delta) await recordEvent(s.uid, null, delta, guessDelta);
+    } catch (e) {
+      console.warn("Score update error in endGame:", e);
+    }
 
     revealedRoles.push({
       card: parseInt(c, 10),
