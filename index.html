@@ -448,7 +448,7 @@ let meta = null, slots = {}, scores = {}, stats = {}, usedWordsMap = {}, publicD
 let currentSealDealId = null, sealReasonsListenerAttached = false;
 let myCard = null, mySecret = null, timerId = null, lastBannerId = null, firstMetaSeen = false;
 let lastRevengePromptId = null, kickedHandled = false, seatRemovedHandled = false, summaryShownId = null, bannerHideTimeout = null;
-let lastHandledSignalAt = 0, lastHandledSealEvalAt = 0, lastHandledGuessJudgeAt = 0, busy = false, matchTracker = {};
+let lastHandledSignalAt = 0, lastHandledSealEvalAt = 0, lastHandledGuessJudgeAt = 0, finalizedRoundKey = null, busy = false, matchTracker = {};
 let lastNightStatusKey = "", mafiaChatAttached = false, lastSeenDealId = null;
 
 const isMafiaRole = r => ["mafia_sniper", "mafia_silencer", "mafia"].includes(r);
@@ -724,7 +724,7 @@ async function triggerMafiaGuess() {
         savedPhaseRemainingMs: savedPhaseRem, savedSpeakerRemainingMs: savedSpeakerRem,
         savedGameRemainingMs: savedGameRem, savedIgRemainingMs: savedIgRem,
         guessText: "", aiVerdict: null, sheikhVerdict: null, aiFallbackToSheikh: false,
-        needsAiEval: false, aiEvalStarted: false
+        needsAiEval: false, aiEvalStarted: false, judgedAt: null
       };
     });
     if (!res.committed || !acquired) return toast("تم استخدام فرصة التخمين أو هي قيد التنفيذ", "err");
@@ -851,7 +851,7 @@ async function judgeGuess(isCorrect) {
       stage: "done",
       sheikhVerdict: verdictBool,
       verdict: verdictBool ? "correct" : "wrong",
-      judgedAt
+      judgedAt: null
     }).catch(() => {});
 
     toast("تم إرسال قرارك إلى المضيف لاعتماد النتيجة", "ok");
@@ -864,7 +864,7 @@ async function judgeGuess(isCorrect) {
     stage: "done",
     sheikhVerdict: verdictBool,
     verdict: verdictBool ? "correct" : "wrong",
-    judgedAt
+    judgedAt: null
   });
 
   await applyGuessJudgmentOnHost({
@@ -878,9 +878,9 @@ async function judgeGuess(isCorrect) {
 
 async function applyGuessJudgmentOnHost(sig) {
   if (!isHost || !sig) return;
-  const sigAt = Number(sig.at || sig.judgedAt || Date.now());
-  if (sigAt <= lastHandledGuessJudgeAt && meta?.summary) return;
-  lastHandledGuessJudgeAt = Math.max(lastHandledGuessJudgeAt, sigAt);
+  const sigAt = Number(sig.at || Date.now());
+  if (sigAt <= lastHandledGuessJudgeAt) return;
+  lastHandledGuessJudgeAt = sigAt;
 
   const isCorrect = Boolean(sig.isCorrect);
   const isPostLoss = Boolean(sig.isPostLoss);
@@ -891,7 +891,7 @@ async function applyGuessJudgmentOnHost(sig) {
 
   clearGuessInput();
 
-  // لا نغلق gameEnded قبل endGame حتى لا يتوقف احتساب النقاط وتوليد الملخص
+  // مسح guessJudgeSignal فوراً وعدم إغلاق gameEnded قبل endGame
   await metaUpdate({
     postLossMafiaActive: isPostLoss ? false : Boolean(meta.postLossMafiaActive),
     postLossEndTime: 0,
@@ -900,7 +900,7 @@ async function applyGuessJudgmentOnHost(sig) {
     gameEndTime: shouldEndNow ? 0 : meta.gameEndTime,
     guessJudgeSignal: null,
     guessState: meta.guessState
-      ? { ...meta.guessState, active: false, needsAiEval: false, stage: "done", sheikhVerdict: isCorrect, verdict: isCorrect ? "correct" : "wrong", judgedAt: sigAt }
+      ? { ...meta.guessState, active: false, needsAiEval: false, stage: "done", sheikhVerdict: isCorrect, verdict: isCorrect ? "correct" : "wrong", judgedAt: null }
       : null
   });
 
@@ -949,7 +949,7 @@ async function applyGuessJudgmentOnHost(sig) {
 
 async function resumeTimersAfterGuess(gs) {
   const now = Date.now();
-  const upd = { guessState: { ...(meta.guessState || {}), active: false, stage: "done", needsAiEval: false } };
+  const upd = { guessState: { ...(meta.guessState || {}), active: false, stage: "done", needsAiEval: false, judgedAt: null } };
   if (gs?.savedPhaseRemainingMs > 0) upd.phaseEndTime = now + gs.savedPhaseRemainingMs;
   if (gs?.savedSpeakerRemainingMs > 0) upd.speakerEndTime = now + gs.savedSpeakerRemainingMs;
   if (gs?.savedGameRemainingMs > 0) upd.gameEndTime = now + gs.savedGameRemainingMs;
@@ -1012,7 +1012,7 @@ function onMetaChange() {
   isHost = meta.hostUid === uid; ensureHostListeners();
   if (!isMafiaViewerNow()) attachSealReasonsListener();
 
-  if (meta.dealId && meta.dealId !== lastSeenDealId) { lastSeenDealId = meta.dealId; clearSealLocal(meta.dealId); clearGuessInput(); }
+  if (meta.dealId && meta.dealId !== lastSeenDealId) { lastSeenDealId = meta.dealId; clearSealLocal(meta.dealId); clearGuessInput(); finalizedRoundKey = null; }
   if (meta.phase === "lobby") clearGuessInput();
 
   document.body.classList.toggle("night-mode", meta.phase === "night");
@@ -1036,15 +1036,6 @@ function onMetaChange() {
     if (sig?.at && Number(sig.at) > lastHandledGuessJudgeAt) {
       busy = true;
       applyGuessJudgmentOnHost(sig).finally(() => { busy = false; });
-    } else if (gs?.stage === "done" && gs?.judgedAt && Number(gs.judgedAt) > lastHandledGuessJudgeAt) {
-      busy = true;
-      applyGuessJudgmentOnHost({
-        isCorrect: Boolean(gs.sheikhVerdict),
-        isPostLoss: Boolean(gs.isPostLoss),
-        guessText: gs.guessText || "",
-        aiStatus: gs.aiFallbackToSheikh ? "تعذّر" : (gs.aiVerdict === true ? "صحيح ✅" : "خاطئ ❌"),
-        at: Number(gs.judgedAt)
-      }).finally(() => { busy = false; });
     } else if (gs?.active && gs.stage === "judge_sheikh" && gs.needsAiEval && !gs.aiEvalStarted) {
       runHostGuessAiEval(gs);
     }
@@ -1103,7 +1094,7 @@ async function abortGameKeepScores() {
 }
 
 async function resetAllScoresAndEndGame() {
-  if (!isHost || !meta) return; matchTracker = {};
+  if (!isHost || !meta) return; matchTracker = {}; finalizedRoundKey = null;
   await db.ref(`rooms/${roomCode}/scores`).remove().catch(() => {});
   await db.ref(`rooms/${roomCode}/stats`).remove().catch(() => {});
   await metaUpdate({ phase: "game_over", gameEnded: true, winnerTeam: null, activeSpeakerUid: null, speakerEndTime: 0, phaseEndTime: 0, interrogation: null, postLossMafiaActive: false, postLossEndTime: 0, guessState: null, summary: null, roomRounds: 0, currentRoundNum: 0 });
@@ -1217,7 +1208,7 @@ async function handleGuessTimeout(gs) {
     await db.ref(`rooms/${roomCode}/meta/guessState`).update({ stage: "judge_youth", deadline: Date.now() + speakMs });
   } else if (gs.stage === "judge_youth") {
     const judgedAt = Date.now();
-    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, needsAiEval: false, stage: "done", verdict: "auto_correct", judgedAt });
+    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, needsAiEval: false, stage: "done", verdict: "auto_correct", judgedAt: null });
     await applyGuessJudgmentOnHost({
       isCorrect: true,
       isPostLoss: Boolean(gs.isPostLoss),
@@ -1275,7 +1266,7 @@ async function startOrResetGame() {
 
   const dealId = Date.now(); clearSealLocal(dealId); clearGuessInput(); lastSeenDealId = dealId;
   const wasAbortedMidGame = meta.phase !== "lobby" && !meta.gameEnded;
-  busy = false; lastHandledSignalAt = 0; lastHandledSealEvalAt = 0; lastHandledGuessJudgeAt = 0; lastNightStatusKey = ""; matchTracker = {};
+  busy = false; lastHandledSignalAt = 0; lastHandledSealEvalAt = 0; lastHandledGuessJudgeAt = 0; finalizedRoundKey = null; lastNightStatusKey = ""; matchTracker = {};
 
   try {
     if (wasAbortedMidGame) {
@@ -1787,7 +1778,12 @@ async function checkWinner() {
 async function endGame(winnerTeam, icon, text, sysText, mafiaBonus = 0, opts = {}) {
   if (!isHost) return;
   const finalWinner = opts.lockedWinner || winnerTeam;
-  if (meta?.gameEnded && meta?.summary && !opts.forceFinalize) return;
+  const roundKey = `${meta.dealId || 0}_${finalWinner}_${opts.skipWinBonus ? "noWin" : "win"}`;
+
+  // قفل نهائي ضد تنفيذ endGame مرتين لنفس الجيم
+  if (meta?.gameEnded && meta?.summary && meta.summary.roundKey === roundKey) return;
+  if (finalizedRoundKey === roundKey) return;
+  finalizedRoundKey = roundKey;
 
   const deck = origDeck || publicDeck || {}, revealedRoles = [];
   for (const [c, s] of Object.entries(slots)) {
@@ -1800,11 +1796,10 @@ async function endGame(winnerTeam, icon, text, sysText, mafiaBonus = 0, opts = {
 
     const guessDelta = isMaf ? mafiaBonus : 0;
     const winDelta = opts.skipWinBonus ? 0 : (won ? 5 : 0);
-    const delta = winDelta + guessDelta;
 
     try {
-      if (won && !opts.skipWinBonus) await recordEvent(s.uid, "wins", delta, guessDelta);
-      else if (delta) await recordEvent(s.uid, null, delta, guessDelta);
+      if (won && !opts.skipWinBonus) await recordEvent(s.uid, "wins", winDelta, 0);
+      if (guessDelta) await recordEvent(s.uid, null, guessDelta, guessDelta);
     } catch (e) {
       console.warn("Score update error in endGame:", e);
     }
@@ -1850,9 +1845,9 @@ async function endGame(winnerTeam, icon, text, sysText, mafiaBonus = 0, opts = {
     winnerTeam: finalWinner,
     activeSpeakerUid: null, speakerEndTime: 0, phaseEndTime: 0, gameEndTime: 0,
     interrogation: null, postLossMafiaActive: false, postLossEndTime: 0, revengeNext: null, guessJudgeSignal: null,
-    guessState: meta.guessState ? { ...meta.guessState, active: false, needsAiEval: false } : null,
+    guessState: meta.guessState ? { ...meta.guessState, active: false, needsAiEval: false, judgedAt: null } : null,
     banner: { id: Date.now(), icon, text, sub: "" },
-    summary: { id: Date.now(), result: `${icon} ${text}`, word: judgeWord?.word || "—", roles: revealedRoles, rows, totals }
+    summary: { id: Date.now(), roundKey, result: `${icon} ${text}`, word: judgeWord?.word || "—", roles: revealedRoles, rows, totals }
   });
 
   const rolesText = revealedRoles.map(r => `${r.icon} ${r.name} (#${r.card}): ${r.roleTitle}`).join(" | ");
