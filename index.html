@@ -821,50 +821,76 @@ async function grantMafiaGuessPointsOnly(bonus) {
 
 async function judgeGuess(isCorrect) {
   if (!canJudgeGuessNow()) return;
-  const gs = meta.guessState;
+  const gs = meta.guessState || {};
   const aiStatus = gs.aiFallbackToSheikh
     ? "تعذّر"
     : (gs.aiVerdict === true ? "صحيح ✅" : (gs.aiVerdict === false ? "خاطئ ❌" : "⏳"));
 
   const isPostLoss = Boolean(gs.isPostLoss);
   const judgedAt = Date.now();
+  const verdictBool = Boolean(isCorrect);
+
+  if (!isHost) {
+    try {
+      await db.ref(`rooms/${roomCode}/meta/guessJudgeSignal`).set({
+        byUid: uid,
+        role: mySecret?.role || "sheikh",
+        isCorrect: verdictBool,
+        isPostLoss,
+        guessText: gs.guessText || "",
+        aiStatus,
+        at: judgedAt
+      });
+    } catch (e) {
+      return toast("تعذر إرسال قرار الشيخ للمضيف: " + e.message, "err", 4500);
+    }
+
+    await db.ref(`rooms/${roomCode}/meta/guessState`).update({
+      active: false,
+      needsAiEval: false,
+      stage: "done",
+      sheikhVerdict: verdictBool,
+      verdict: verdictBool ? "correct" : "wrong",
+      judgedAt
+    }).catch(() => {});
+
+    toast("تم إرسال قرارك إلى المضيف لاعتماد النتيجة", "ok");
+    return;
+  }
 
   await db.ref(`rooms/${roomCode}/meta/guessState`).update({
     active: false,
     needsAiEval: false,
     stage: "done",
-    sheikhVerdict: Boolean(isCorrect),
-    verdict: isCorrect ? "correct" : "wrong",
+    sheikhVerdict: verdictBool,
+    verdict: verdictBool ? "correct" : "wrong",
     judgedAt
   });
 
-  if (!isHost) {
-    await db.ref(`rooms/${roomCode}/meta/guessJudgeSignal`).set({
-      byUid: uid,
-      role: mySecret?.role || "sheikh",
-      isCorrect: Boolean(isCorrect),
-      isPostLoss,
-      guessText: gs.guessText || "",
-      aiStatus,
-      at: judgedAt
-    });
-    toast("تم إرسال قرارك إلى المضيف لاعتماد النتيجة", "ok");
-    return;
-  }
-
   await applyGuessJudgmentOnHost({
-    isCorrect: Boolean(isCorrect),
+    isCorrect: verdictBool,
     isPostLoss,
     guessText: gs.guessText || "",
-    aiStatus
+    aiStatus,
+    at: judgedAt
   });
 }
 
-async function applyGuessJudgmentOnHost({ isCorrect, isPostLoss, guessText, aiStatus }) {
-  if (!isHost || meta?.gameEnded) return;
+async function applyGuessJudgmentOnHost(sig) {
+  if (!isHost || !sig) return;
+  const sigAt = Number(sig.at || sig.judgedAt || Date.now());
+  if (sigAt <= lastHandledGuessJudgeAt && meta?.gameEnded) return;
+  lastHandledGuessJudgeAt = Math.max(lastHandledGuessJudgeAt, sigAt);
+
+  const isCorrect = Boolean(sig.isCorrect);
+  const isPostLoss = Boolean(sig.isPostLoss);
+  const guessText = String(sig.guessText || meta?.guessState?.guessText || "");
+  const aiStatus = String(sig.aiStatus || "—");
   const bonus = getGuessBonusByNight();
   const lockedWinner = isPostLoss ? "town" : (isCorrect ? "mafia" : null);
   const shouldEndNow = isPostLoss || isCorrect;
+
+  clearGuessInput();
 
   await metaUpdate({
     phase: shouldEndNow ? "game_over" : meta.phase,
@@ -879,7 +905,7 @@ async function applyGuessJudgmentOnHost({ isCorrect, isPostLoss, guessText, aiSt
   });
 
   await sysMsg(
-    `⚖️ قرار الشيخ النهائي على التخمين «${guessText || ""}»: ${isCorrect ? "صحيح ✅" : "خاطئ ❌"} (قرار AI كان: ${aiStatus || "—"}).`
+    `⚖️ قرار الشيخ النهائي على التخمين «${guessText}»: ${isCorrect ? "صحيح ✅" : "خاطئ ❌"} (قرار AI كان: ${aiStatus}).`
   );
 
   if (isPostLoss) {
@@ -1004,12 +1030,22 @@ function onMetaChange() {
   if (!meta.gameEnded && meta.phase === "revenge" && meta.revengeUid === uid && meta.revengeId !== lastRevengePromptId) { lastRevengePromptId = meta.revengeId; openYouthRevenge(); }
 
   if (isHost && !meta.gameEnded) {
-    if (meta.guessJudgeSignal?.at && meta.guessJudgeSignal.at > lastHandledGuessJudgeAt) {
-      lastHandledGuessJudgeAt = meta.guessJudgeSignal.at;
+    const sig = meta.guessJudgeSignal;
+    const gs = meta.guessState;
+    if (sig?.at && Number(sig.at) > lastHandledGuessJudgeAt) {
       busy = true;
-      applyGuessJudgmentOnHost(meta.guessJudgeSignal).finally(() => { busy = false; });
-    } else if (meta.guessState?.active && meta.guessState.stage === "judge_sheikh" && meta.guessState.needsAiEval && !meta.guessState.aiEvalStarted) {
-      runHostGuessAiEval(meta.guessState);
+      applyGuessJudgmentOnHost(sig).finally(() => { busy = false; });
+    } else if (gs?.stage === "done" && gs?.judgedAt && Number(gs.judgedAt) > lastHandledGuessJudgeAt) {
+      busy = true;
+      applyGuessJudgmentOnHost({
+        isCorrect: Boolean(gs.sheikhVerdict),
+        isPostLoss: Boolean(gs.isPostLoss),
+        guessText: gs.guessText || "",
+        aiStatus: gs.aiFallbackToSheikh ? "تعذّر" : (gs.aiVerdict === true ? "صحيح ✅" : "خاطئ ❌"),
+        at: Number(gs.judgedAt)
+      }).finally(() => { busy = false; });
+    } else if (gs?.active && gs.stage === "judge_sheikh" && gs.needsAiEval && !gs.aiEvalStarted) {
+      runHostGuessAiEval(gs);
     }
     if (meta.sealEvalSignal?.at && meta.sealEvalSignal.at > lastHandledSealEvalAt && meta.phase === "sealjudge") {
       lastHandledSealEvalAt = meta.sealEvalSignal.at; busy = true; finishSeal().finally(() => { busy = false; });
@@ -1162,7 +1198,7 @@ function tick(now) {
 }
 
 async function handleGuessTimeout(gs) {
-  const speakMs = (meta.speakSecs || 55) * 1000, bonus = getGuessBonusByNight();
+  const speakMs = (meta.speakSecs || 55) * 1000;
   if (gs.stage === "writing") {
     if (gs.isPostLoss) {
       await endGame("town", "🏆", "فاز الصالحون!", "⌛ انتهى وقت التخمين — فاز الصالحون وانتهى الجيم!", 0, { skipWinBonus: true, lockedWinner: "town" });
@@ -1179,12 +1215,14 @@ async function handleGuessTimeout(gs) {
     await sysMsg("⌛ لم يجب شيخ الصالحين خلال مهلة الحكم — انتقل التحكيم تلقائياً إلى فتى الصالحين.");
     await db.ref(`rooms/${roomCode}/meta/guessState`).update({ stage: "judge_youth", deadline: Date.now() + speakMs });
   } else if (gs.stage === "judge_youth") {
-    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, needsAiEval: false, stage: "done", verdict: "auto_correct", judgedAt: Date.now() });
+    const judgedAt = Date.now();
+    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, needsAiEval: false, stage: "done", verdict: "auto_correct", judgedAt });
     await applyGuessJudgmentOnHost({
       isCorrect: true,
       isPostLoss: Boolean(gs.isPostLoss),
       guessText: gs.guessText || "",
-      aiStatus: "انتهت مهلة الفتى"
+      aiStatus: "انتهت مهلة الفتى",
+      at: judgedAt
     });
   }
 }
