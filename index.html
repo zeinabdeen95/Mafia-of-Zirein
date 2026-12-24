@@ -6,13 +6,13 @@
   <title>MAFIA of ZIREAN</title>
   <link rel="manifest" href="manifest.json">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)">
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin>
+  <link href="[https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;500;700;800&display=swap](https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;500;700;800&display=swap)" rel="stylesheet">
 
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="[https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js)"></script>
+  <script src="[https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js)"></script>
+  <script src="[https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js)"></script>
 
   <style>
     :root {
@@ -397,7 +397,7 @@
 const firebaseConfig = {
   apiKey: "AIzaSyBItk_muRZZykZDRNjrfI8wBIpWJUKMxPM",
   authDomain: "mafia-of-zirein-game.firebaseapp.com",
-  databaseURL: "https://mafia-of-zirein-game-default-rtdb.europe-west1.firebasedatabase.app",
+  databaseURL: "[https://mafia-of-zirein-game-default-rtdb.europe-west1.firebasedatabase.app](https://mafia-of-zirein-game-default-rtdb.europe-west1.firebasedatabase.app)",
   projectId: "mafia-of-zirein-game",
   storageBucket: "mafia-of-zirein-game.firebasestorage.app",
   messagingSenderId: "952657313264",
@@ -408,7 +408,7 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.database();
 
-const SEAL_AI_ENDPOINT = "https://mafia-seal-judge.zeinabdeen95.workers.dev";
+const SEAL_AI_ENDPOINT = "[https://mafia-seal-judge.zeinabdeen95.workers.dev](https://mafia-seal-judge.zeinabdeen95.workers.dev)";
 
 const WORDS = [
   "المطر", "البوصلة", "الفجر", "المرآة", "الساعة", "الجسر", "الصحراء", "البحر",
@@ -891,7 +891,6 @@ async function applyGuessJudgmentOnHost(sig) {
 
   clearGuessInput();
 
-  // مسح guessJudgeSignal فوراً وعدم إغلاق gameEnded قبل endGame
   await metaUpdate({
     postLossMafiaActive: isPostLoss ? false : Boolean(meta.postLossMafiaActive),
     postLossEndTime: 0,
@@ -1362,25 +1361,40 @@ async function startSealJudge() {
         card: c,
         text: String(latestSeal[c].text).trim(),
         order: Number(latestSeal[c]?.submittedAt) || (idx + 1)
-      }));
+      }))
+      .sort((a, b) => a.order - b.order);
+
     if (entries.length) {
       try {
         const verdicts = await evaluateSealWithAi(secretWord, entries);
         const sealUpdates = { _dealId: meta.dealId }, reasonsUpdates = { _dealId: meta.dealId };
         const verdictMap = new Map(verdicts.map(v => [Number(v.card), v]));
+        const normalizeText = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+        const seenTexts = new Set();
+
         for (const entry of entries) {
           const v = verdictMap.get(entry.card);
           if (!v || typeof v.ok !== "boolean") continue;
-          sealUpdates[`${entry.card}/ok`] = v.ok;
-          sealUpdates[`${entry.card}/aiVerdict`] = v.ok ? "linked" : "unlinked";
+          const norm = normalizeText(entry.text);
+          const isExactDup = norm && seenTexts.has(norm);
+          if (norm) seenTexts.add(norm);
+
+          const finalOk = isExactDup ? false : v.ok;
+          sealUpdates[`${entry.card}/ok`] = finalOk;
+          sealUpdates[`${entry.card}/aiVerdict`] = finalOk ? "linked" : "unlinked";
           sealUpdates[`${entry.card}/dealId`] = meta.dealId;
-          if (!v.ok && v.reason) reasonsUpdates[entry.card] = String(v.reason).trim().slice(0, 140);
-          else reasonsUpdates[entry.card] = null;
+          if (!finalOk) {
+            reasonsUpdates[entry.card] = isExactDup
+              ? "مكرر نصياً مع رد سابق في نفس الجولة"
+              : (v.reason ? String(v.reason).trim().slice(0, 140) : "غير مرتبط أو مكرر بالمعنى");
+          } else {
+            reasonsUpdates[entry.card] = null;
+          }
         }
         await db.ref(`rooms/${roomCode}/seal`).update(sealUpdates);
         await db.ref(`rooms/${roomCode}/sealReasons`).update(reasonsUpdates);
         aiSucceeded = true;
-        await sysMsg("🤖 تم تقييم ردود ختم الصلاح آلياً — بانتظار اعتماد شيخ الصالحين للردود غير المرتبطة.");
+        await sysMsg("🤖 تم تقييم ردود ختم الصلاح آلياً (مع منع التكرار) — بانتظار اعتماد شيخ الصالحين للردود غير المرتبطة.");
       } catch (err) {
         console.warn("Seal AI fallback:", err);
         await sysMsg("⚠️ تعذّر التقييم الآلي لختم الصلاح — انتقل الحكم تلقائياً إلى شيخ الصالحين.");
@@ -1422,7 +1436,7 @@ async function finishSeal() {
     if (!slots[c]?.alive) continue;
     const e = latestSeal[c], isOk = e?.ok === true || e?.ok === "true";
     if (!e?.text) { await killCard(c, "لم يرد على ختم الصلاح", "voted", true); expelled.push(`#${c} (لم يرد)`); }
-    else if (!isOk) { await killCard(c, "لم يرتبط رده بكلمة السر", "voted", true); expelled.push(`#${c} (غير مرتبط)`); }
+    else if (!isOk) { await killCard(c, "لم يرتبط رده بكلمة السر أو مكرر", "voted", true); expelled.push(`#${c} (غير مرتبط/مكرر)`); }
   }
   await sysMsg(expelled.length ? `✅ اعتمد شيخ الصالحين التقييم — تم إقصاء: ${expelled.join("، ")}.` : "✅ اعتمد شيخ الصالحين التقييم — لم يتم إقصاء أحد.");
   await metaUpdate({ sealEvalSignal: null, sealAiFallback: false });
@@ -1780,7 +1794,6 @@ async function endGame(winnerTeam, icon, text, sysText, mafiaBonus = 0, opts = {
   const finalWinner = opts.lockedWinner || winnerTeam;
   const roundKey = `${meta.dealId || 0}_${finalWinner}_${opts.skipWinBonus ? "noWin" : "win"}`;
 
-  // قفل نهائي ضد تنفيذ endGame مرتين لنفس الجيم
   if (meta?.gameEnded && meta?.summary && meta.summary.roundKey === roundKey) return;
   if (finalizedRoundKey === roundKey) return;
   finalizedRoundKey = roundKey;
