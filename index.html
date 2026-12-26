@@ -168,7 +168,6 @@
 <div id="role-scores-modal" class="modal" onclick="if(event.target===this) closeModal('role-scores-modal')">
   <div class="card-box" style="width:100%; max-width:380px; border:2px solid var(--gold); margin:0; max-height:85vh; overflow-y:auto;">
     <h3 class="font-kufi" style="color:var(--gold-light); font-size:1.1rem; margin-bottom:6px;">🎭 أدوار الجيم ونقاطك (الجيم الحالي)</h3>
-    <p style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">قائمة الأدوار الكاملة للجيم الحالي دون هوية أصحابها، مع نقاطك وأيقوناتك فقط.</p>
     <div id="role-scores-list" style="display:flex; flex-direction:column; gap:6px;"></div>
     <button type="button" class="btn btn-outline mt-8" onclick="closeModal('role-scores-modal')">إغلاق</button>
   </div>
@@ -837,7 +836,6 @@ function openRoleScoresModal() {
     : "—";
 
   list.innerHTML = `
-    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">${rolesHtml}</div>
     <div class="guess-row"><span><b>نقاطك في الجيم الحالي:</b></span><span><b>${myPts} ن</b> · <span style="font-size:0.76rem; color:var(--muted);">${esc(myIcons)}</span></span></div>
   `;
   showModal("role-scores-modal");
@@ -2060,7 +2058,7 @@ function openNightModal() {
   if (mySecret.role === "mafia_sniper" && !ns.sniperTarget) { document.getElementById("act-title").textContent = "🎯 اغتيال"; fill(false, async c => { if (Number(ns.silencerTarget) === c) return toast("مختار من المافيا", "err"); await db.ref(`rooms/${roomCode}/meta/nightState/sniperTarget`).set(c); closeModal("action-modal"); }); }
   else if (mySecret.role === "mafia_silencer" && !ns.silencerTarget) { document.getElementById("act-title").textContent = "🤐 إسكات (الاستجواب التالي فقط)"; fill(true, async c => { if (Number(ns.sniperTarget) === c) return toast("مختار من المافيا", "err"); await db.ref(`rooms/${roomCode}/meta/nightState/silencerTarget`).set(c); closeModal("action-modal"); }); }
   else if (mySecret.role === "medic" && !ns.medicChoice) { document.getElementById("act-title").textContent = "✚ إسعاف"; fill(true, async c => { await db.ref(`rooms/${roomCode}/meta/nightState/medicChoice`).set(c); closeModal("action-modal"); }); }
-  else if (mySecret.role === "sheikh" && !ns.sheikhDone) { document.getElementById("act-title").textContent = "✨ استفهام"; fill(false, async c => { const foundMafia = !!mySecret.mafiaCards?.[c]; await db.ref(`rooms/${roomCode}/meta/nightState/sheikhDone`).set(true); if (foundMafia) await db.ref(`rooms/${roomCode}/meta/nightState/sheikhFoundMafiaBy`).set(uid); toast(`#${c}: ${foundMafia ? "مافيا 🎩 (+2 للشيخ)" : "صالح 🛡️"}`, "ok", 5000); closeModal("action-modal"); }); }
+  else if (mySecret.role === "sheikh" && !ns.sheikhDone) { document.getElementById("act-title").textContent = "✨ استفهام"; fill(false, async c => { const foundMafia = !!mySecret.mafiaCards?.[c], seenBefore = foundMafia && !!mySecret.foundMafia?.[c]; if (foundMafia && !seenBefore) await db.ref(`rooms/${roomCode}/secrets/${uid}/foundMafia/${c}`).set(true); await db.ref(`rooms/${roomCode}/meta/nightState/sheikhDone`).set(true); if (foundMafia && !seenBefore) await db.ref(`rooms/${roomCode}/meta/nightState/sheikhFoundMafiaBy`).set(uid); toast(`#${c}: ${foundMafia ? (seenBefore ? "مافيا 🎩 (سبق كشفه، بدون نقاط)" : "مافيا 🎩 (+2 للشيخ)") : "صالح 🛡️"}`, "ok", 5000); closeModal("action-modal"); }); }
   showModal("action-modal");
 }
 
