@@ -496,24 +496,23 @@ const PHASE_LABEL = {
 };
 
 const NIGHT_SECS = 30, SEAL_PHASES = ["seal", "sealjudge"], VOTE_PHASES = ["voting", "guillotine"];
-const HOST_FAILOVER_MS = 60000;
 
 let uid = null, myName = "", roomCode = null, isHost = false, isSheikh = false, hostListenersReady = false;
 let meta = null, slots = {}, scores = {}, stats = {}, playerEvents = {}, unlockedHints = {}, presenceMap = {};
 let usedWordsMap = {}, publicDeck = null, origDeck = null, judgeWord = null, sealData = {}, sealReasons = {};
-let currentSealDealId = null, sealReasonsListenerAttached = false, presenceHeartbeatId = null, hostWatchdogId = null;
+let currentSealDealId = null, sealReasonsListenerAttached = false, presenceHeartbeatId = null;
 let myCard = null, mySecret = null, timerId = null, lastBannerId = null, firstMetaSeen = false;
 let lastRevengePromptId = null, kickedHandled = false, seatRemovedHandled = false, summaryShownId = null, bannerHideTimeout = null;
 let lastHandledSignalAt = 0, lastHandledSealEvalAt = 0, lastHandledGuessJudgeAt = 0, finalizedRoundKey = null, busy = false, matchTracker = {};
 let lastNightStatusKey = "", mafiaChatAttached = false, lastSeenDealId = null, autoSealJudgeTriggeredDealId = null;
-let confirmResolver = null, lastFallbackAdvanceKey = "";
+let confirmResolver = null;
 
 const isMafiaRole = r => ["mafia_sniper", "mafia_silencer", "mafia"].includes(r);
 const toArr = x => Array.isArray(x) ? x.filter(v => v != null) : Object.values(x || {});
 const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const showModal = id => document.getElementById(id).classList.add("show");
 const closeModal = id => document.getElementById(id).classList.remove("show");
-const canRunEngine = () => Boolean(uid && roomCode && meta && !meta.kicked?.[uid]);
+const canRunEngine = () => Boolean(isHost && uid && roomCode && meta && !meta.kicked?.[uid]);
 
 function askCustomConfirm(title, message) {
   return new Promise(resolve => {
@@ -618,64 +617,28 @@ async function joinRoom() {
 }
 
 function leaveRoomClean() {
-  clearInterval(presenceHeartbeatId); clearInterval(hostWatchdogId);
+  clearInterval(presenceHeartbeatId);
   if (roomCode && uid) db.ref(`rooms/${roomCode}/presence/${uid}`).update({ online: false, lastSeen: Date.now() }).catch(() => {});
   location.reload();
 }
 
-function isHostOfflineNow() {
-  if (!meta?.hostUid) return true;
-  const hp = presenceMap?.[meta.hostUid];
-  if (!hp) return false;
-  return !hp.online && (Date.now() - (hp.lastSeen || 0) >= 8000);
-}
-
-function startPresenceAndWatchdog() {
+function startPresenceHeartbeat() {
   if (!roomCode || !uid) return;
   const pRef = db.ref(`rooms/${roomCode}/presence/${uid}`);
-  const joinedAt = Date.now();
-  pRef.once("value").then(s => {
-    const prev = s.val();
-    pRef.set({ online: true, lastSeen: Date.now(), joinedAt: prev?.joinedAt || joinedAt });
-  }).catch(() => {});
+  pRef.set({ online: true, lastSeen: Date.now() }).catch(() => {});
   pRef.onDisconnect().update({ online: false, lastSeen: firebase.database.ServerValue.TIMESTAMP }).catch(() => {});
-
   clearInterval(presenceHeartbeatId);
   presenceHeartbeatId = setInterval(() => {
     if (!roomCode || !uid) return;
     pRef.update({ online: true, lastSeen: Date.now() }).catch(() => {});
   }, 15000);
-
-  clearInterval(hostWatchdogId);
-  hostWatchdogId = setInterval(async () => {
-    if (!roomCode || !uid || !meta || meta.gameEnded) return;
-    const currentHost = meta.hostUid;
-    if (!currentHost || currentHost === uid) return;
-    const hp = presenceMap[currentHost];
-    const now = Date.now();
-    const hostOfflineTooLong = !hp || (!hp.online && (now - (hp.lastSeen || 0) >= HOST_FAILOVER_MS)) || (now - (hp.lastSeen || 0) >= HOST_FAILOVER_MS);
-    if (!hostOfflineTooLong) return;
-
-    const candidates = Object.entries(presenceMap || {})
-      .filter(([pUid, p]) => pUid !== currentHost && p?.online && (now - (p.lastSeen || 0) < HOST_FAILOVER_MS))
-      .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
-    const nextHost = candidates[0]?.[0];
-    if (nextHost !== uid) return;
-
-    const res = await db.ref(`rooms/${roomCode}/meta/hostUid`).transaction(existing => existing === currentHost ? uid : existing).catch(() => null);
-    if (res?.committed) {
-      isHost = true;
-      ensureHostListeners();
-      await sysMsg(`👑 انتقلت إدارة الغرفة تلقائياً إلى ${myName} بعد غياب المضيف.`);
-    }
-  }, 5000);
 }
 
 function enterRoom() {
   document.getElementById("view-home").classList.add("hidden"); document.getElementById("view-room").classList.remove("hidden");
   document.getElementById("my-name-txt").textContent = myName; document.getElementById("room-code-txt").textContent = roomCode;
   document.getElementById("player-bar").classList.remove("hidden");
-  startPresenceAndWatchdog();
+  startPresenceHeartbeat();
 
   db.ref(`rooms/${roomCode}/presence`).on("value", s => { presenceMap = s.val() || {}; });
   db.ref(`rooms/${roomCode}/meta`).on("value", s => { if (s.exists()) { meta = s.val(); onMetaChange(); } });
@@ -1097,85 +1060,6 @@ async function handleTurnSignal(sig) {
   } finally { busy = false; }
 }
 
-async function fallbackAdvanceTurnWhenHostAway(now) {
-  if (!meta || meta.gameEnded || meta.guessState?.active || !isHostOfflineNow()) return;
-  const speakMs = (meta.speakSecs || 55) * 1000;
-
-  if (meta.phase === "discussion") {
-    const key = `disc_${meta.cycle || 1}_${meta.activeSpeakerUid || "none"}`;
-    if (key === lastFallbackAdvanceKey) return;
-    const queue = [...new Set(toArr(meta.turnQueue))];
-    const spoken = meta.spokenCards || {};
-    const nextCard = queue.map(x => parseInt(x, 10)).find(c => slots[c]?.alive && !meta.kicked?.[slots[c]?.uid] && !spoken[c]);
-    const res = await db.ref(`rooms/${roomCode}/meta`).transaction(curr => {
-      if (!curr || curr.phase !== "discussion" || curr.gameEnded) return;
-      if (nextCard !== undefined) {
-        return {
-          ...curr,
-          spokenCards: { ...(curr.spokenCards || {}), [nextCard]: true },
-          activeSpeakerUid: slots[nextCard].uid,
-          speakerEndTime: now + speakMs,
-          lastActive: now
-        };
-      }
-      return {
-        ...curr,
-        phase: "voting",
-        activeSpeakerUid: null,
-        speakerEndTime: 0,
-        votes: null,
-        candidates: null,
-        phaseEndTime: now + (curr.voteSecs || 20) * 1000,
-        lastActive: now
-      };
-    }).catch(() => null);
-    if (res?.committed) lastFallbackAdvanceKey = key;
-  } else if (meta.phase === "interrogation" && meta.interrogation) {
-    const ig = meta.interrogation;
-    const key = `ig_${ig.roundIdx || 0}_${ig.idx ?? -1}_${ig.step}`;
-    if (key === lastFallbackAdvanceKey) return;
-    const queue = [...new Set(toArr(ig.queue))];
-    let nextIdx = (ig.idx ?? -1) + 1;
-    while (nextIdx < queue.length && (!slots[queue[nextIdx]]?.alive || meta.kicked?.[slots[queue[nextIdx]]?.uid] || Number(queue[nextIdx]) === Number(meta.silencedCard))) nextIdx++;
-
-    const res = await db.ref(`rooms/${roomCode}/meta`).transaction(curr => {
-      if (!curr || curr.phase !== "interrogation" || !curr.interrogation || curr.gameEnded) return;
-      if (nextIdx >= queue.length) {
-        return {
-          ...curr,
-          phase: "voting",
-          interrogation: null,
-          silencedCard: null,
-          pendingSilence: null,
-          votes: null,
-          candidates: null,
-          phaseEndTime: now + (curr.voteSecs || 20) * 1000,
-          lastActive: now
-        };
-      }
-      const askerCard = queue[nextIdx];
-      const asker = slots[askerCard];
-      if (!asker?.uid) return;
-      return {
-        ...curr,
-        interrogation: {
-          ...curr.interrogation,
-          queue,
-          idx: nextIdx,
-          step: "question",
-          askerCard,
-          askerUid: asker.uid,
-          answererCard: null,
-          answererUid: null,
-          endTime: now + speakMs
-        },
-        lastActive: now
-      };
-    }).catch(() => null);
-    if (res?.committed) lastFallbackAdvanceKey = key;
-  }
-}
-
 function tick(now) {
   if (!meta) return;
   const gs = meta.guessState, guessPaused = Boolean(gs?.active);
@@ -1222,8 +1106,6 @@ function tick(now) {
         ? sysMsg(`⏱️ انتهى وقت سؤال ${slots[ig.askerCard]?.name || ""}، وبدأ دور ${slots[ig.answererCard]?.name || ""} للإجابة.`).then(() => metaUpdate({ "interrogation/step": "answer", "interrogation/endTime": now + (meta.speakSecs || 55) * 1000 }))
         : sysMsg(`⏱️ انتهى وقت الدور في الاستجواب.`).then(() => advanceInterrogationNext())
       ).finally(() => { busy = false; });
-    } else if (!isHost && ig.endTime && now >= ig.endTime + 1500) {
-      fallbackAdvanceTurnWhenHostAway(now);
     }
   } else if (meta.phase === "discussion" && meta.activeSpeakerUid && meta.speakerEndTime && now < meta.speakerEndTime) {
     const left = Math.max(0, Math.ceil((meta.speakerEndTime - now) / 1000)), sp = Object.values(slots).find(s => s?.uid === meta.activeSpeakerUid);
@@ -1246,8 +1128,6 @@ function tick(now) {
     else if (meta.phase === "guillotine" && meta.phaseEndTime && (allAliveVoted() || now >= meta.phaseEndTime)) { busy = true; finishGuillotine().finally(() => { busy = false; }); }
     else if (meta.phase === "night" && meta.phaseEndTime && (nightComplete() || now >= meta.phaseEndTime)) { busy = true; finishNight().finally(() => { busy = false; }); }
     else if (meta.phase === "revenge" && meta.youthRevengePick) { busy = true; resolveRevenge().finally(() => { busy = false; }); }
-  } else if (!isHost && meta.phase === "discussion" && (!meta.activeSpeakerUid || (meta.speakerEndTime && now >= meta.speakerEndTime + 1500))) {
-    fallbackAdvanceTurnWhenHostAway(now);
   }
 }
 
@@ -1298,10 +1178,6 @@ async function endMyTurn() {
     if (curr?.at && now - curr.at < 800) return curr;
     return { byUid: uid, phase: meta.phase, step: meta.interrogation?.step || null, at: now };
   }).catch(() => {});
-
-  if (!isHost && isHostOfflineNow()) {
-    await fallbackAdvanceTurnWhenHostAway(Date.now());
-  }
 }
 
 async function approveSealToAiAtomic() {
@@ -1356,7 +1232,7 @@ async function startOrResetGame() {
   if (joined.length < 4) return toast("يلزم 4 لاعبين على الأقل", "err");
   const btn = document.getElementById("btn-start-game"); if (btn) btn.disabled = true;
 
-  const dealId = Date.now(); clearSealLocal(dealId); clearGuessInput(); lastSeenDealId = dealId; lastFallbackAdvanceKey = "";
+  const dealId = Date.now(); clearSealLocal(dealId); clearGuessInput(); lastSeenDealId = dealId;
   const wasAbortedMidGame = meta.phase !== "lobby" && !meta.gameEnded;
   busy = false; lastHandledSignalAt = 0; lastHandledSealEvalAt = 0; lastHandledGuessJudgeAt = 0; finalizedRoundKey = null; lastNightStatusKey = ""; matchTracker = {};
 
@@ -1733,7 +1609,6 @@ async function startInterrogation(pendingSilence = null) {
   if (meta?.gameEnded) return;
   const countSnap = await db.ref(`rooms/${roomCode}/meta/interrogationCount`).transaction(v => (v || 0) + 1), roundIdx = countSnap.snapshot.val() || 1;
   const silenced = pendingSilence ? parseInt(pendingSilence, 10) : null, q = shuffle([...new Set(aliveCards().filter(c => c !== silenced && !meta.kicked?.[slots[c]?.uid]))]);
-  lastFallbackAdvanceKey = "";
   await metaUpdate({ phase: "interrogation", interrogationCount: roundIdx, silencedCard: silenced, pendingSilence: null, interrogation: { roundIdx, queue: q, idx: -1, step: "idle", askerCard: null, askerUid: null, answererCard: null, answererUid: null, endTime: 0 }, turnSignal: null, banner: { id: Date.now(), icon: "🎤", text: `جولة الاستجواب ${ordinalAr(roundIdx)}`, sub: "بعده انتقال مباشر للتصويت" } });
   await sysMsg(`🎤 بدأت جولة الاستجواب ${ordinalAr(roundIdx)}${silenced ? ` — اللاعب #${silenced} (${slots[silenced]?.name || ""}) ممنوع من هذا الاستجواب فقط` : ""}.`);
   await advanceInterrogationNext();
@@ -1932,7 +1807,7 @@ async function transferSniperIfNeeded(deadCard) {
   if (!aliveMafia.length) return;
   const heir = aliveMafia.find(m => m.role === "mafia_silencer") || aliveMafia.find(m => m.role === "mafia") || aliveMafia[0];
   const nextDeck = { ...deck, [deadCard]: "mafia", [heir.card]: "mafia_sniper" }; publicDeck = nextDeck;
-  if (isHost) await db.ref(`rooms/${roomCode}/secrets/_deck`).set(nextDeck).catch(() => {});
+  await db.ref(`rooms/${roomCode}/secrets/_deck`).set(nextDeck).catch(() => {});
   const heirSecretRef = db.ref(`rooms/${roomCode}/secrets/${heir.uid}`), snap = await heirSecretRef.once("value").catch(() => null), prevSecret = snap?.val() || {};
   await heirSecretRef.update({ role: "mafia_sniper", inheritedSniper: true, dealId: prevSecret.dealId || meta.dealId || Date.now() }).catch(() => {});
   await metaUpdate({ sniperOwnerCard: heir.card, sniperOwnerUid: heir.uid });
@@ -1951,7 +1826,9 @@ const logFlag = (flag, c) => db.ref(`rooms/${roomCode}/secrets/_log/${flag}/${c}
 
 async function checkWinner() {
   if (meta?.gameEnded) return true;
-  const deck = publicDeck || {}, origMafia = Math.max(1, Object.values(deck).filter(isMafiaRole).length);
+  const deck = publicDeck || {};
+  if (!Object.keys(deck).length) return false;
+  const origMafia = Math.max(1, Object.values(deck).filter(isMafiaRole).length);
   let mafiaAlive = 0, nonMafiaAlive = 0;
   for (const [c, s] of Object.entries(slots)) { if (!s?.uid || !s.alive) continue; if (isMafiaRole(deck[c])) mafiaAlive++; else nonMafiaAlive++; }
   if (mafiaAlive === 0) {
