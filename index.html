@@ -715,7 +715,7 @@ function detectMyCard() { myCard = null; for (const [k, v] of Object.entries(slo
 function copyCode() { navigator.clipboard?.writeText(roomCode).then(() => toast(`تم نسخ الرمز: ${roomCode}`, "ok")).catch(() => toast(roomCode)); }
 const metaUpdate = obj => db.ref(`rooms/${roomCode}/meta`).update({ ...obj, lastActive: firebase.database.ServerValue.TIMESTAMP });
 
-let matchScores = {}; // نقاط الجيم الحالي فقط
+matchScores = {}; // نقاط الجيم الحالي فقط
 
 function getActiveDealId() {
   const d = meta?.dealId || mySecret?.dealId || currentSealDealId;
