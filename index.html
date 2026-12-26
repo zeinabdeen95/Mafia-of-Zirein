@@ -2170,18 +2170,58 @@ const SFX = {
   victory: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 1 : 0.25, { at: i * 0.22, type: "triangle", vol: 0.2 })); return 2.4; }
 };
 const queue = [];
+// ملفات الصوت من مجلد sounds (وإذا تعذر ملف يعمل الصوت المولّد بدلاً منه)
+const FILES = ["Intro","Click","Select","Vote","Tick","Night","Shot","Ambulance","Thankyou","Sheikh","Evil","Cry","Heart","Victory"];
+const buffers = {};
+let loading = false, master = null, amb = null, ambName = null;
+function loadSounds() {
+  if (loading || !actx) return;
+  loading = true;
+  master = actx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(actx.destination);
+  FILES.forEach(n => fetch(`sounds/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+    .then(a => new Promise((ok, no) => actx.decodeAudioData(a, ok, no)))
+    .then(b => { buffers[n] = b; }).catch(() => console.warn("sound missing:", n)));
+}
+function source(name, vol, loop = false) {
+  const s = actx.createBufferSource(), g = actx.createGain();
+  s.buffer = buffers[name]; s.loop = loop; g.gain.value = vol; s.connect(g).connect(master); s.start();
+  return s;
+}
+function fx(name, max, vol, fallback) {
+  if (!buffers[name]) return fallback ? fallback() : 0;
+  const d = Math.min(buffers[name].duration, max);
+  source(name, vol).stop(actx.currentTime + d);
+  return d;
+}
+function ambience(name) {
+  if (name && !buffers[name]) name = null;
+  if (name === ambName) return;
+  amb?.stop(); ambName = name;
+  amb = name ? source(name, name === "Intro" ? 0.35 : name === "Night" ? 0.6 : 0.9, true) : null;
+}
+document.addEventListener("pointerdown", loadSounds, true);
+const synth = { ...SFX };
+Object.assign(SFX, {
+  shot: () => fx("Shot", 4, 1, synth.shot),
+  ambulance: () => { if (!buffers.Ambulance) return synth.ambulance(); play("thankyou"); return fx("Ambulance", 6, 0.8); },
+  thankyou: () => fx("Thankyou", 3, 1),
+  cry: () => fx("Cry", 4, 0.7, synth.cry),
+  sheikh: () => fx("Sheikh", 4, 1, synth.sheikh),
+  evil: () => fx("Evil", 7, 1, synth.evil),
+  victory: () => fx("Victory", 12, 0.9, synth.victory)
+});
 let freeAt = 0;
-const play = k => { if (!queue.includes(k)) queue.push(k); };
+const play = k => { if (!queue.includes(k)) k === "thankyou" ? queue.unshift(k) : queue.push(k); };
 
 // أصوات الواجهة (ممنوعة بالليل)
 const isNight = () => meta?.phase === "night";
 document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b || isNight() || (b.classList.contains("p-card") && VOTE_PHASES.includes(meta?.phase))) return;
-  tone(700, 0.05, { to: 500, vol: 0.08 });
+  fx("Click", 0.6, 0.6, () => tone(700, 0.05, { to: 500, vol: 0.08 }));
 }, true);
 document.addEventListener("change", e => {
-  if (!isNight() && e.target.matches("input, select")) { tone(600, 0.08); tone(900, 0.1, { at: 0.07 }); }
+  if (!isNight() && e.target.matches("input, select")) fx("Select", 0.8, 0.7, () => { tone(600, 0.08); tone(900, 0.1, { at: 0.07 }); });
 }, true);
 
 // أحداث معلنة من سجل المحادثة (مع تجاهل السجل القديم عند الدخول)
@@ -2210,16 +2250,19 @@ setInterval(() => {
     if (sEnded === false && meta.gameEnded && meta.winnerTeam) play(meta.winnerTeam === "town" ? "victory" : "evil");
     sEnded = Boolean(meta.gameEnded);
     const n = Object.keys(meta.votes || {}).length;
-    if (n > sVotes) tone(900, 0.08, { to: 600 });
+    if (n > sVotes) fx("Vote", 1.2, 0.8, () => tone(900, 0.08, { to: 600 }));
     sVotes = n;
     const left = document.getElementById("speaker-banner").classList.contains("hidden") ? "" : document.getElementById("speak-timer-txt").textContent;
-    if (phase !== "night" && left !== sTick && /^[1-5]ث$/.test(left)) tone(1200, 0.05, { type: "square", vol: 0.05 });
+    if (phase !== "night" && left !== sTick && /^[1-5]ث$/.test(left)) { if (!buffers.Tick) tone(1200, 0.05, { type: "square", vol: 0.05 }); else if (left === "5ث") fx("Tick", 5, 0.6); }
     sTick = left;
   }
   sPhase = phase;
 
-  if (now >= freeAt && queue.length) { freeAt = now + SFX[queue.shift()]() * 1000 + 300; return; }
+  if (now >= freeAt && queue.length) { ambience(null); freeAt = now + SFX[queue.shift()]() * 1000 + 300; return; }
   if (!idle) return;
+  const bg = phase === "night" ? "Night" : phase === "interrogation" ? "Heart" : phase === "lobby" ? "Intro" : null;
+  ambience(bg);
+  if (bg && buffers[bg]) return;
   // خلفيات متكررة (beat يزيد كل 0.25 ثانية)
   if (phase === "night") {
     if (beat === 1) [330, 262, 196].forEach((f, i) => tone(f, 1.2, { at: i * 0.4, vol: 0.08 }));
@@ -2235,7 +2278,7 @@ const muteBtn = document.createElement("button");
 muteBtn.type = "button"; muteBtn.className = "btn btn-outline btn-sm";
 muteBtn.style.cssText = "position:fixed; left:10px; bottom:10px; z-index:7000; background:var(--surface);";
 muteBtn.textContent = muted ? "🔇" : "🔊";
-muteBtn.onclick = () => { muted = !muted; if (muted) window.speechSynthesis?.cancel(); muteBtn.textContent = muted ? "🔇" : "🔊"; try { localStorage.setItem("zmute", muted ? "1" : "0"); } catch (e) {} };
+muteBtn.onclick = () => { muted = !muted; if (master) master.gain.value = muted ? 0 : 1; if (muted) window.speechSynthesis?.cancel(); muteBtn.textContent = muted ? "🔇" : "🔊"; try { localStorage.setItem("zmute", muted ? "1" : "0"); } catch (e) {} };
 document.body.appendChild(muteBtn);
 </script>
 </body>
