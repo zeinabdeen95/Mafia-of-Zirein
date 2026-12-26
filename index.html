@@ -1744,7 +1744,7 @@ async function finishNight() {
   const ns = meta.nightState || {}, target = ns.sniperTarget ? parseInt(ns.sniperTarget, 10) : null, medic = ns.medicChoice ? parseInt(ns.medicChoice, 10) : null, silenced = ns.silencerTarget ? parseInt(ns.silencerTarget, 10) : null;
   const endItems = formatNightStatusItems(ns);
   await sysMsg(`☀️ انتهى الليل.${endItems.length ? "\n" + endItems.join(" · ") : ""}`);
-  if (ns.sheikhFoundMafiaBy) { await recordEvent(ns.sheikhFoundMafiaBy, "sheikhMafia", 2, 0, "sheikh_mafia"); await logFlag("inquired", ns.sheikhFoundMafiaBy); }
+  if (ns.sheikhFoundMafiaBy) { await sysMsg("✨ كشف شيخ الصالحين أحد أعضاء المافيا هذه الليلة!"); await recordEvent(ns.sheikhFoundMafiaBy, "sheikhMafia", 2, 0, "sheikh_mafia"); await logFlag("inquired", ns.sheikhFoundMafiaBy); }
   if (medic) await logFlag("healed", medic);
   if (target && medic !== target && slots[target]?.alive) {
     const role = publicDeck?.[target], victimUid = slots[target]?.uid;
@@ -2129,6 +2129,114 @@ function renderHostInfo() {
 // إخفاء النقاط عن الكروت أثناء الجيم
 document.head.insertAdjacentHTML("beforeend", "<style>body.playing .p-score{display:none} .msg.sep{background:none;border:0;border-bottom:1px solid var(--gold);color:var(--gold-light);text-align:center;font-weight:800}</style>");
 setInterval(() => { if (meta) document.body.classList.toggle("playing", meta.phase !== "lobby" && !meta.gameEnded); }, 500);
+// ===== أصوات اللعبة =====
+let actx = null, muted = false;
+try { muted = localStorage.getItem("zmute") === "1"; } catch (e) {}
+document.addEventListener("pointerdown", () => {
+  if (!actx) {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+  }
+  if (actx.state !== "running") actx.resume();
+}, true);
+function tone(freq, dur, { at = 0, type = "sine", to = freq, vol = 0.15, band = 0 } = {}) {
+  if (muted || !actx) return;
+  const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.03, dur / 4)); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  let out = o;
+  if (band) { const f = actx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = band; f.Q.value = 3; o.connect(f); out = f; }
+  out.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
+}
+function noise(dur, vol) {
+  if (muted || !actx) return;
+  const b = actx.createBuffer(1, actx.sampleRate * dur, actx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
+  const s = actx.createBufferSource(), g = actx.createGain();
+  g.gain.value = vol; s.buffer = b; s.connect(g).connect(actx.destination); s.start();
+}
+const seq = (n, fn) => { for (let i = 0; i < n; i++) fn(i); };
+// كل صوت رئيسي يرجّع مدته بالثواني حتى لا تتداخل الأصوات
+const SFX = {
+  shot: () => { noise(0.5, 0.6); tone(180, 0.3, { to: 40, type: "square" }); return 1; },
+  ambulance: () => {
+    seq(6, i => tone(i % 2 ? 660 : 880, 0.38, { at: i * 0.4, type: "triangle" }));
+    setTimeout(() => { if (!muted && window.speechSynthesis) { const u = new SpeechSynthesisUtterance("Thank you"); u.lang = "en-US"; speechSynthesis.speak(u); } }, 2500);
+    return 4;
+  },
+  cry: () => { seq(5, i => tone(520 - i * 30, 0.35, { at: i * 0.45, to: 380 - i * 30, type: "triangle", vol: 0.12 })); return 2.4; },
+  sheikh: () => { seq(5, i => tone(300 - i * 12, 0.14, { at: i * 0.19, to: 240, type: "sawtooth", band: 900, vol: 0.4 })); return 1.2; },
+  evil: () => { seq(10, i => tone(190 - i * 9, 0.2, { at: i * 0.24 + (i > 5 ? 0.2 : 0), to: 100, type: "sawtooth", band: 650, vol: 0.9 })); return 3; },
+  victory: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 1 : 0.25, { at: i * 0.22, type: "triangle", vol: 0.2 })); return 2.4; }
+};
+const queue = [];
+let freeAt = 0;
+const play = k => { if (!queue.includes(k)) queue.push(k); };
+
+// أصوات الواجهة (ممنوعة بالليل)
+const isNight = () => meta?.phase === "night";
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b || isNight() || (b.classList.contains("p-card") && VOTE_PHASES.includes(meta?.phase))) return;
+  tone(700, 0.05, { to: 500, vol: 0.08 });
+}, true);
+document.addEventListener("change", e => {
+  if (!isNight() && e.target.matches("input, select")) { tone(600, 0.08); tone(900, 0.1, { at: 0.07 }); }
+}, true);
+
+// أحداث معلنة من سجل المحادثة (مع تجاهل السجل القديم عند الدخول)
+const baseAddChat = addChat;
+let chatStart = 0;
+addChat = function (m) {
+  baseAddChat(m);
+  chatStart = chatStart || Date.now();
+  if (!m?.sys || Date.now() - chatStart < 2500) return;
+  if (m.text.includes("محاولة اغتيال ناجحة")) play("shot");
+  else if (m.text.includes("محاولة اغتيال فاشلة")) play("ambulance");
+  else if (m.text.startsWith("💀 خرج")) play("cry");
+};
+
+let sPhase = null, sEnded = null, sVotes = 0, sTick = "", sheikhHit = false, beat = 0;
+setInterval(() => {
+  const now = Date.now(), phase = meta?.phase || "lobby", idle = now >= freeAt && !queue.length;
+  if (idle) beat++;
+  if (meta) {
+    if (phase === "night" && meta.nightState?.sheikhFoundMafiaBy) sheikhHit = true;
+    if (sPhase && phase !== sPhase) {
+      beat = 0;
+      if (sPhase === "night" && sheikhHit) play("sheikh");
+      if (phase !== "night") sheikhHit = false;
+    }
+    if (sEnded === false && meta.gameEnded && meta.winnerTeam) play(meta.winnerTeam === "town" ? "victory" : "evil");
+    sEnded = Boolean(meta.gameEnded);
+    const n = Object.keys(meta.votes || {}).length;
+    if (n > sVotes) tone(900, 0.08, { to: 600 });
+    sVotes = n;
+    const left = document.getElementById("speaker-banner").classList.contains("hidden") ? "" : document.getElementById("speak-timer-txt").textContent;
+    if (phase !== "night" && left !== sTick && /^[1-5]ث$/.test(left)) tone(1200, 0.05, { type: "square", vol: 0.05 });
+    sTick = left;
+  }
+  sPhase = phase;
+
+  if (now >= freeAt && queue.length) { freeAt = now + SFX[queue.shift()]() * 1000 + 300; return; }
+  if (!idle) return;
+  // خلفيات متكررة (beat يزيد كل 0.25 ثانية)
+  if (phase === "night") {
+    if (beat === 1) [330, 262, 196].forEach((f, i) => tone(f, 1.2, { at: i * 0.4, vol: 0.08 }));
+    else if (beat > 8 && beat % 5 === 0) seq(4, i => tone(4300, 0.04, { at: i * 0.07, vol: 0.04 }));
+  } else if (phase === "interrogation") {
+    if (beat % 7 === 1) { tone(70, 0.18, { to: 45, vol: 0.6 }); tone(60, 0.18, { at: 0.28, to: 40, vol: 0.45 }); }
+  } else if (phase === "lobby") {
+    if (beat % 16 === 1) [[220, 262, 330], [175, 220, 262]][(beat >> 4) % 2].forEach((f, i) => tone(f, 3.8, { at: i * 0.15, vol: 0.035 }));
+  }
+}, 250);
+
+const muteBtn = document.createElement("button");
+muteBtn.type = "button"; muteBtn.className = "btn btn-outline btn-sm";
+muteBtn.style.cssText = "position:fixed; left:10px; bottom:10px; z-index:7000; background:var(--surface);";
+muteBtn.textContent = muted ? "🔇" : "🔊";
+muteBtn.onclick = () => { muted = !muted; if (muted) window.speechSynthesis?.cancel(); muteBtn.textContent = muted ? "🔇" : "🔊"; try { localStorage.setItem("zmute", muted ? "1" : "0"); } catch (e) {} };
+document.body.appendChild(muteBtn);
 </script>
 </body>
 </html>
