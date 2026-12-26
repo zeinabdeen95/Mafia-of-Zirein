@@ -2107,6 +2107,45 @@ function renderHostInfo() {
   const wordPart = hostIsMafia ? `👑 لوحة المضيف — <b>أنت مافيا (الكلمة السرية مخفية عنك)</b>` : `👑 الكلمة: <b>${esc(judgeWord?.word || "—")}</b>`;
   b.innerHTML = `${wordPart} · الكلمات المستنفدة: <b>${usedCount} / ${WORDS.length}</b>`;
 }
+// ===== نقاط الأدوار بدون أسماء =====
+let lastRoleKey = "";
+
+function publishRoleScores() {
+  const deck = origDeck || publicDeck;
+  if (!canRunEngine() || !deck || !meta.dealId || meta.phase === "lobby") return;
+  const order = Object.keys(ROLES);
+  const list = Object.entries(deck)
+    .filter(([c]) => slots[c]?.uid)
+    .map(([c, role]) => ({ role, points: computePlayerHud(slots[c].uid).points }))
+    .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || b.points - a.points);
+  const key = meta.dealId + JSON.stringify(list);
+  if (key === lastRoleKey) return;
+  lastRoleKey = key;
+  metaUpdate({ roleScores: { dealId: meta.dealId, list } }).catch(() => { lastRoleKey = ""; });
+}
+
+const baseOpenRoleScores = openRoleScoresModal;
+openRoleScoresModal = function () {
+  baseOpenRoleScores();
+  const rs = meta?.roleScores;
+  if (!rs || meta.phase === "lobby" || rs.dealId !== meta.dealId) return;
+  const rows = toArr(rs.list).map(x => {
+    const r = ROLES[x.role] || ROLES.citizen;
+    return `<div class="guess-row"><span>${r.icon} ${esc(r.title)}</span><b>${Number(x.points) || 0} ن</b></div>`;
+  }).join("");
+  document.getElementById("role-scores-list")
+    .insertAdjacentHTML("beforeend", `<div class="guess-board">${rows}</div>`);
+};
+
+// إخفاء النقاط عن الكروت أثناء الجيم
+document.head.insertAdjacentHTML("beforeend", "<style>body.playing .p-score{display:none}</style>");
+
+setInterval(() => {
+  if (!meta) return;
+  publishRoleScores();
+  document.body.classList.toggle("playing", meta.phase !== "lobby" && !meta.gameEnded);
+  if (document.getElementById("role-scores-modal").classList.contains("show")) openRoleScoresModal();
+}, 1000);
 </script>
 </body>
 </html>
