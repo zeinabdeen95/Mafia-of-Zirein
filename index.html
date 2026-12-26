@@ -715,44 +715,73 @@ function detectMyCard() { myCard = null; for (const [k, v] of Object.entries(slo
 function copyCode() { navigator.clipboard?.writeText(roomCode).then(() => toast(`تم نسخ الرمز: ${roomCode}`, "ok")).catch(() => toast(roomCode)); }
 const metaUpdate = obj => db.ref(`rooms/${roomCode}/meta`).update({ ...obj, lastActive: firebase.database.ServerValue.TIMESTAMP });
 
+let matchScores = {}; // نقاط الجيم الحالي فقط
+
 function getActiveDealId() {
-  return meta?.dealId || mySecret?.dealId || currentSealDealId || null;
+  const d = meta?.dealId || mySecret?.dealId || currentSealDealId;
+  return d ? String(d) : null;
 }
 
 function getCurrentMatchEvents(targetUid) {
   const activeDeal = getActiveDealId();
+  if (!activeDeal || !targetUid) return [];
   const raw = Object.values(playerEvents?.[targetUid] || {});
-  if (!activeDeal) return [];
-  return raw.filter(ev => ev && String(ev.dealId || "") === String(activeDeal));
+  return raw.filter(ev =>
+    ev &&
+    typeof ev === "object" &&
+    ev.dealId != null &&
+    String(ev.dealId) === activeDeal
+  );
 }
 
 function computePlayerHud(targetUid) {
   const evList = getCurrentMatchEvents(targetUid);
   let points = 0;
   const counts = {};
+
   for (const ev of evList) {
     const d = Number(ev.delta || 0);
     points += d;
     const type = ev.type || "other";
     counts[type] = (counts[type] || 0) + 1;
   }
-  const icons = Object.entries(counts).map(([type, cnt]) => ({
-    type, count: cnt, label: `${EVENT_ICONS[type] || "•"} ×${cnt}`
-  }));
-  return { points, icons, hasEvents: evList.length > 0 };
+
+  const icons = Object.entries(counts)
+    .filter(([, cnt]) => cnt > 0)
+    .map(([type, cnt]) => ({
+      type,
+      count: cnt,
+      label: `${EVENT_ICONS[type] || "•"} ×${cnt}`
+    }));
+
+  return {
+    points,
+    icons,
+    hasEvents: evList.length > 0
+  };
 }
 
 function renderMyHud() {
   const strip = document.getElementById("my-hud-strip");
-  if (!meta || meta.phase === "lobby" || !uid) { strip.classList.add("hidden"); return; }
+  if (!meta || meta.phase === "lobby" || !uid) {
+    strip.classList.add("hidden");
+    return;
+  }
   strip.classList.remove("hidden");
+
   const hud = computePlayerHud(uid);
   const displayPoints = hud.hasEvents ? hud.points : (matchScores?.[uid] ?? 0);
+
   document.getElementById("my-hud-score").textContent = `⭐ ${displayPoints}`;
+
   const iconsEl = document.getElementById("my-hud-icons");
-  iconsEl.innerHTML = hud.icons.length
-    ? hud.icons.map(x => `<span class="hud-chip">${esc(x.label)}</span>`).join("")
-    : `<span style="font-size:0.74rem; color:var(--muted);">لا توجد أحداث في هذا الجيم بعد</span>`;
+  if (!hud.hasEvents || hud.icons.length === 0) {
+    iconsEl.innerHTML = `<span style="font-size:0.74rem; color:var(--muted);">لا توجد أحداث في هذا الجيم بعد</span>`;
+    return;
+  }
+  iconsEl.innerHTML = hud.icons
+    .map(x => `<span class="hud-chip">${esc(x.label)}</span>`)
+    .join("");
 }
 
 function openRoleScoresModal() {
@@ -769,7 +798,9 @@ function openRoleScoresModal() {
     const rObj = ROLES[roleKey] || ROLES.citizen;
     const hud = computePlayerHud(s.uid);
     const pts = hud.hasEvents ? hud.points : (matchScores?.[s.uid] ?? 0);
-    const iconsTxt = hud.icons.length ? hud.icons.map(x => x.label).join(" ") : "—";
+    const iconsTxt = (hud.hasEvents && hud.icons.length)
+      ? hud.icons.map(x => x.label).join(" ")
+      : "—";
     return `<div class="guess-row"><span><b>${rObj.icon} ${esc(rObj.title)}</b></span><span><b>${pts} ن</b> · <span style="font-size:0.76rem; color:var(--muted);">${esc(iconsTxt)}</span></span></div>`;
   });
   list.innerHTML = rows.join("");
@@ -964,7 +995,14 @@ function onMetaChange() {
   isHost = meta.hostUid === uid; ensureHostListeners();
   if (!isMafiaViewerNow()) attachSealReasonsListener();
 
-  if (meta.dealId && meta.dealId !== lastSeenDealId) { lastSeenDealId = meta.dealId; clearSealLocal(meta.dealId); clearGuessInput(); finalizedRoundKey = null; }
+  if (meta.dealId && meta.dealId !== lastSeenDealId) {
+    lastSeenDealId = meta.dealId;
+    clearSealLocal(meta.dealId);
+    clearGuessInput();
+    finalizedRoundKey = null;
+    matchScores = {};
+    renderMyHud();
+  }
   if (meta.phase === "lobby") clearGuessInput();
 
   document.body.classList.toggle("night-mode", meta.phase === "night");
