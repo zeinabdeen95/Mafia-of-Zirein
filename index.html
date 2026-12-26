@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MAFIA of ZIREAN</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -166,8 +167,8 @@
 
 <div id="role-scores-modal" class="modal" onclick="if(event.target===this) closeModal('role-scores-modal')">
   <div class="card-box" style="width:100%; max-width:380px; border:2px solid var(--gold); margin:0; max-height:85vh; overflow-y:auto;">
-    <h3 class="font-kufi" style="color:var(--gold-light); font-size:1.1rem; margin-bottom:6px;">🎭 نقاط وأيقونات الأدوار (الجيم الحالي)</h3>
-    <p style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">مربوطة بالأدوار فقط ضمن الجيم الحالي دون أسماء أو أرقام مقاعد.</p>
+    <h3 class="font-kufi" style="color:var(--gold-light); font-size:1.1rem; margin-bottom:6px;">🎭 أدوار الجيم ونقاطك (الجيم الحالي)</h3>
+    <p style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">قائمة الأدوار الكاملة للجيم الحالي دون هوية أصحابها، مع نقاطك وأيقوناتك فقط.</p>
     <div id="role-scores-list" style="display:flex; flex-direction:column; gap:6px;"></div>
     <button type="button" class="btn btn-outline mt-8" onclick="closeModal('role-scores-modal')">إغلاق</button>
   </div>
@@ -598,7 +599,7 @@ async function createRoom() {
       turnQueue: [], spokenCards: null, votes: null, lastVotes: null, candidates: null,
       nightState: null, interrogation: null, turnSignal: null, sealEvalSignal: null, guessJudgeSignal: null, hintUnlockSignal: null, banner: null,
       guessState: null, postLossMafiaActive: false, postLossEndTime: 0, revengeNext: null,
-      removedFromSeatUid: null, removedFromSeatAt: null, sniperOwnerCard: null, sniperOwnerUid: null, sealAiRequestedDealId: null
+      removedFromSeatUid: null, removedFromSeatAt: null, sniperOwnerCard: null, sniperOwnerUid: null, sealAiRequestedDealId: null, roleCounts: null
     });
     roomCode = code; myName = name; isHost = true; enterRoom();
   } catch (e) { toast("تعذر إنشاء الغرفة", "err"); btn.disabled = false; }
@@ -678,7 +679,15 @@ function renderTownWordBanner() {
 function ensureHostListeners() {
   if (!isHost || hostListenersReady) return;
   hostListenersReady = true;
-  db.ref(`rooms/${roomCode}/secrets/_deck`).on("value", s => { publicDeck = s.val() || null; renderGrid(); renderHostInfo(); renderNightStatus(); renderMyHud(); });
+  db.ref(`rooms/${roomCode}/secrets/_deck`).on("value", s => {
+    publicDeck = s.val() || null;
+    if (canRunEngine() && meta && meta.phase !== "lobby" && !meta.gameEnded && !meta.roleCounts && publicDeck) {
+      const counts = {};
+      for (const r of Object.values(publicDeck)) if (r) counts[r] = (counts[r] || 0) + 1;
+      if (Object.keys(counts).length) metaUpdate({ roleCounts: counts }).catch(() => {});
+    }
+    renderGrid(); renderHostInfo(); renderNightStatus(); renderMyHud();
+  });
   db.ref(`rooms/${roomCode}/secrets/_orig`).on("value", s => { origDeck = s.val() || null; });
   db.ref(`rooms/${roomCode}/secrets/_word`).on("value", s => { judgeWord = s.val() || null; renderHostInfo(); if (meta) onMetaChange(); });
 }
@@ -714,8 +723,6 @@ async function sendMafiaMsg() {
 function detectMyCard() { myCard = null; for (const [k, v] of Object.entries(slots)) if (v?.uid === uid) { myCard = parseInt(k, 10); break; } }
 function copyCode() { navigator.clipboard?.writeText(roomCode).then(() => toast(`تم نسخ الرمز: ${roomCode}`, "ok")).catch(() => toast(roomCode)); }
 const metaUpdate = obj => db.ref(`rooms/${roomCode}/meta`).update({ ...obj, lastActive: firebase.database.ServerValue.TIMESTAMP });
-
-matchScores = {}; // نقاط الجيم الحالي فقط
 
 function getActiveDealId() {
   const d = meta?.dealId || mySecret?.dealId || currentSealDealId;
@@ -786,7 +793,6 @@ function renderMyHud() {
 
 function openRoleScoresModal() {
   const list = document.getElementById("role-scores-list");
-  const deck = publicDeck || origDeck || {};
   const entries = Object.entries(slots).filter(([, s]) => s?.uid);
   if (!entries.length) {
     list.innerHTML = `<div style="font-size:0.84rem; color:var(--muted);">لا يوجد لاعبون في الغرفة.</div>`;
@@ -794,36 +800,48 @@ function openRoleScoresModal() {
     return;
   }
 
-  const rows = entries.map(([c, s]) => {
-    let roleKey = null;
-
-    if (isHost && deck[c]) {
-      roleKey = deck[c];
-    } else if (s.uid === uid && mySecret?.role) {
-      roleKey = mySecret.role;
-    } else if (!s.alive && s.revealedRole) {
-      roleKey = s.revealedRole;
-    } else if (meta?.gameEnded && meta?.summary?.roles) {
-      const found = toArr(meta.summary.roles).find(r => r.uid === s.uid || Number(r.card) === Number(c));
-      if (found?.role) roleKey = found.role;
+  let counts = null;
+  if (meta?.roleCounts && typeof meta.roleCounts === "object") {
+    counts = meta.roleCounts;
+  } else if (isHost && (publicDeck || origDeck)) {
+    const deck = publicDeck || origDeck;
+    counts = {};
+    for (const [c] of entries) {
+      const rk = deck[c];
+      if (rk) counts[rk] = (counts[rk] || 0) + 1;
     }
+  } else if (meta?.gameEnded && meta?.summary?.roles) {
+    counts = {};
+    for (const r of toArr(meta.summary.roles)) {
+      if (r?.role) counts[r.role] = (counts[r.role] || 0) + 1;
+    }
+  }
 
-    const rObj = roleKey ? (ROLES[roleKey] || ROLES.citizen) : null;
-    const roleLabel = rObj ? `${rObj.icon} ${esc(rObj.title)}` : `🎭 دور مخفي`;
+  let rolesHtml = "";
+  if (counts && Object.keys(counts).length) {
+    rolesHtml = Object.entries(counts)
+      .filter(([, cnt]) => Number(cnt) > 0)
+      .map(([rk, cnt]) => {
+        const rObj = ROLES[rk] || ROLES.citizen;
+        return `<span class="voter-pill">${rObj.icon} ${esc(rObj.title)} ×${Number(cnt)}</span>`;
+      })
+      .join("");
+  } else {
+    rolesHtml = `<span class="voter-pill">🎭 بانتظار بدء القرعة</span>`;
+  }
 
-    const hud = computePlayerHud(s.uid);
-    const pts = hud.hasEvents ? hud.points : (matchScores?.[s.uid] ?? 0);
-    const iconsTxt = (hud.hasEvents && hud.icons.length)
-      ? hud.icons.map(x => x.label).join(" ")
-      : "—";
+  const myHud = computePlayerHud(uid);
+  const myPts = myHud.hasEvents ? myHud.points : (matchScores?.[uid] ?? 0);
+  const myIcons = (myHud.hasEvents && myHud.icons.length)
+    ? myHud.icons.map(x => x.label).join(" ")
+    : "—";
 
-    return `<div class="guess-row"><span><b>${roleLabel}</b></span><span><b>${pts} ن</b> · <span style="font-size:0.76rem; color:var(--muted);">${esc(iconsTxt)}</span></span></div>`;
-  });
-
-  list.innerHTML = rows.join("");
+  list.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">${rolesHtml}</div>
+    <div class="guess-row"><span><b>نقاطك في الجيم الحالي:</b></span><span><b>${myPts} ن</b> · <span style="font-size:0.76rem; color:var(--muted);">${esc(myIcons)}</span></span></div>
+  `;
   showModal("role-scores-modal");
 }
-
 
 function emptyStat(name = "", card = 0) { return { name, lastCard: card, totalPoints: 0, rounds: 0, wins: 0, votedOut: 0, sniperHits: 0, medicSaves: 0, youthMafia: 0, youthTown: 0, votePos: 0, voteNeg: 0, sheikhMafia: 0, guessPts: 0, hintUnlocks: 0 }; }
 function ensureMatchTracker(targetUid, card = 0, role = "citizen") { if (!targetUid) return null; if (!matchTracker[targetUid]) matchTracker[targetUid] = { card, role, points: 0, wins: 0, votedOut: 0, sniperHits: 0, medicSaves: 0, youthMafia: 0, youthTown: 0, votePos: 0, voteNeg: 0, sheikhMafia: 0, guessPts: 0, hintUnlocks: 0 }; return matchTracker[targetUid]; }
@@ -1320,6 +1338,11 @@ async function startOrResetGame() {
     const shuffled = shuffle(roles.slice(0, n)), order = shuffle(joined), deckMap = {};
     order.forEach(([c], i) => { deckMap[c] = shuffled[i]; });
 
+    const roleCounts = {};
+    for (const r of Object.values(deckMap)) {
+      if (r) roleCounts[r] = (roleCounts[r] || 0) + 1;
+    }
+
     const mafiaUidsMap = Object.fromEntries(
       Object.entries(deckMap)
         .filter(([, r]) => isMafiaRole(r))
@@ -1362,7 +1385,7 @@ async function startOrResetGame() {
 
     const now = Date.now();
     await baseRef.child("meta").update({
-      dealId, currentRoundNum, interrogationCount: 0, nightCount: 0, cycle: 1, phase: "seal", gameEnded: false, winnerTeam: null,
+      dealId, currentRoundNum, interrogationCount: 0, nightCount: 0, cycle: 1, phase: "seal", gameEnded: false, winnerTeam: null, roleCounts,
       gameEndTime: now + (meta.gameMins || 45) * 60000, phaseEndTime: now + (meta.speakSecs || 55) * 1000,
       sealQueue: sealers, sealOrder: shuffle(sealers), turnQueue: [], spokenCards: null,
       activeSpeakerUid: null, speakerEndTime: 0, silencedCard: null, pendingSilence: null, votes: null, lastVotes: null,
@@ -1993,7 +2016,7 @@ async function endGame(winnerTeam, icon, text, sysText, mafiaBonus = 0, opts = {
     const won = opts.skipWinBonus ? (finalWinner === "town" && !isMaf) : ((finalWinner === "mafia" && isMaf) || (finalWinner === "town" && !isMaf));
     const guessDelta = isMaf ? mafiaBonus : 0, winDelta = opts.skipWinBonus ? 0 : (won ? 5 : 0);
     try { if (won && !opts.skipWinBonus) await recordEvent(s.uid, "wins", winDelta, 0, "win"); if (guessDelta) await recordEvent(s.uid, null, guessDelta, guessDelta, "guess_pts"); } catch (_) {}
-    revealedRoles.push({ card: parseInt(c, 10), name: s.name, role, roleTitle: ROLES[role]?.title || role, icon: ROLES[role]?.icon || "🎭" });
+    revealedRoles.push({ card: parseInt(c, 10), uid: s.uid, name: s.name, role, roleTitle: ROLES[role]?.title || role, icon: ROLES[role]?.icon || "🎭" });
   }
 
   const scSnap = await db.ref(`rooms/${roomCode}/scores`).once("value").catch(() => null), sc = scSnap?.val() || scores || {};
