@@ -793,19 +793,37 @@ function openRoleScoresModal() {
     showModal("role-scores-modal");
     return;
   }
+
   const rows = entries.map(([c, s]) => {
-    const roleKey = deck[c] || (s.uid === uid ? mySecret?.role : null) || "citizen";
-    const rObj = ROLES[roleKey] || ROLES.citizen;
+    let roleKey = null;
+
+    if (isHost && deck[c]) {
+      roleKey = deck[c];
+    } else if (s.uid === uid && mySecret?.role) {
+      roleKey = mySecret.role;
+    } else if (!s.alive && s.revealedRole) {
+      roleKey = s.revealedRole;
+    } else if (meta?.gameEnded && meta?.summary?.roles) {
+      const found = toArr(meta.summary.roles).find(r => r.uid === s.uid || Number(r.card) === Number(c));
+      if (found?.role) roleKey = found.role;
+    }
+
+    const rObj = roleKey ? (ROLES[roleKey] || ROLES.citizen) : null;
+    const roleLabel = rObj ? `${rObj.icon} ${esc(rObj.title)}` : `🎭 دور مخفي`;
+
     const hud = computePlayerHud(s.uid);
     const pts = hud.hasEvents ? hud.points : (matchScores?.[s.uid] ?? 0);
     const iconsTxt = (hud.hasEvents && hud.icons.length)
       ? hud.icons.map(x => x.label).join(" ")
       : "—";
-    return `<div class="guess-row"><span><b>${rObj.icon} ${esc(rObj.title)}</b></span><span><b>${pts} ن</b> · <span style="font-size:0.76rem; color:var(--muted);">${esc(iconsTxt)}</span></span></div>`;
+
+    return `<div class="guess-row"><span><b>${roleLabel}</b></span><span><b>${pts} ن</b> · <span style="font-size:0.76rem; color:var(--muted);">${esc(iconsTxt)}</span></span></div>`;
   });
+
   list.innerHTML = rows.join("");
   showModal("role-scores-modal");
 }
+
 
 function emptyStat(name = "", card = 0) { return { name, lastCard: card, totalPoints: 0, rounds: 0, wins: 0, votedOut: 0, sniperHits: 0, medicSaves: 0, youthMafia: 0, youthTown: 0, votePos: 0, voteNeg: 0, sheikhMafia: 0, guessPts: 0, hintUnlocks: 0 }; }
 function ensureMatchTracker(targetUid, card = 0, role = "citizen") { if (!targetUid) return null; if (!matchTracker[targetUid]) matchTracker[targetUid] = { card, role, points: 0, wins: 0, votedOut: 0, sniperHits: 0, medicSaves: 0, youthMafia: 0, youthTown: 0, votePos: 0, voteNeg: 0, sheikhMafia: 0, guessPts: 0, hintUnlocks: 0 }; return matchTracker[targetUid]; }
