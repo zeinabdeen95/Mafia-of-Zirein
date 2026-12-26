@@ -2171,7 +2171,7 @@ const SFX = {
 };
 const queue = [];
 // ملفات الصوت من مجلد sounds (وإذا تعذر ملف يعمل الصوت المولّد بدلاً منه)
-const FILES = ["Intro","Click","Select","Vote","Tick","Night","Shot","Ambulance","Thankyou","Sheikh","Evil","Cry","Heart","Victory"];
+const FILES = ["Intro","Click","Select","Vote","Tick","Night","Shot","Ambulance","Thankyou","Sheikh","Evil","Cry","Heart","Victory","Keyboard"];
 const buffers = {};
 let loading = false, master = null, amb = null, ambName = null;
 function loadSounds() {
@@ -2220,8 +2220,14 @@ document.addEventListener("click", e => {
   if (!b || isNight() || (b.classList.contains("p-card") && VOTE_PHASES.includes(meta?.phase))) return;
   fx("Click", 0.6, 0.6, () => tone(700, 0.05, { to: 500, vol: 0.08 }));
 }, true);
+let lastKey = 0;
+document.addEventListener("input", e => {
+  if (isNight() || !e.target.matches("textarea, input[type=text]") || Date.now() - lastKey < 60) return;
+  lastKey = Date.now();
+  fx("Keyboard", 0.15, 0.5, () => noise(0.035, 0.18));
+}, true);
 document.addEventListener("change", e => {
-  if (!isNight() && e.target.matches("input, select")) fx("Select", 0.8, 0.7, () => { tone(600, 0.08); tone(900, 0.1, { at: 0.07 }); });
+  if (!isNight() && e.target.matches("input[type=number], select")) fx("Select", 0.8, 0.7, () => { tone(600, 0.08); tone(900, 0.1, { at: 0.07 }); });
 }, true);
 
 // أحداث معلنة من سجل المحادثة (مع تجاهل السجل القديم عند الدخول)
