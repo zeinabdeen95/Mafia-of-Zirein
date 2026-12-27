@@ -2173,7 +2173,7 @@ const SFX = {
 };
 const queue = [];
 // ملفات الصوت من مجلد sounds (وإذا تعذر ملف يعمل الصوت المولّد بدلاً منه)
-const FILES = ["Intro","Click","Select","Vote","Tick","Night","Shot","Ambulance","Thankyou","Sheikh","Evil","Cry","Heart","Victory","Keyboard","Yahala","Aoozbelah","Latomarer","Inbasatet","Laywatrezlak","Walaat","Yakhater","Faas"];
+const FILES = ["Intro2","Click","Select","Vote","Tick","Night","Shot","Ambulance","Thankyou","Sheikh","Evil","Cry","Heart","Victory","Keyboard","Yahala","Aoozbelah","Latomarer","Inbasatet","Laywatrezlak","Walaat","Yakhater","Faas"];
 const buffers = {};
 let loading = false, master = null, amb = null, ambName = null;
 function loadSounds() {
@@ -2205,7 +2205,7 @@ function ambience(name) {
   if (name && !buffers[name]) name = null;
   if (name === ambName) return;
   amb?.stop(); ambName = name;
-  amb = name ? source(name, name === "Intro" ? 0.35 : name === "Night" ? 0.6 : 0.9, true) : null;
+  amb = name ? source(name, name === "Intro2" ? 0.35 : name === "Night" ? 0.6 : 0.9, true) : null;
 }
 document.addEventListener("pointerdown", loadSounds, true);
 ["Cry","Inbasatet","Aoozbelah","Yahala","Latomarer","Walaat","Yakhater","Laywatrezlak"].forEach(n => { if (n !== "Cry") SFX[n] = () => fx(n, 6, 1); });
@@ -2283,7 +2283,7 @@ setInterval(() => {
 
   if (now >= freeAt && queue.length) { ambience(null); freeAt = now + SFX[queue.shift()]() * 1000 + 300; return; }
   if (!idle) return;
-  const bg = phase === "night" ? "Night" : phase === "interrogation" ? "Heart" : phase === "lobby" ? "Intro" : null;
+  const bg = phase === "night" ? "Night" : phase === "interrogation" ? "Heart" : phase === "lobby" ? "Intro2" : null;
   ambience(bg);
   if (bg && buffers[bg]) return;
   // خلفيات متكررة (beat يزيد كل 0.25 ثانية)
