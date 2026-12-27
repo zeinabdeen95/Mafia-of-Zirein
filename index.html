@@ -1712,6 +1712,7 @@ async function resolveExits(cards, v) {
     if (role === "youth") youthExit = { card: c, uid: targetUid };
     await killCard(c, "خرج بالتصويت", "voted"); if (targetUid) await recordEvent(targetUid, "votedOut", 0, 0, "voted_out");
     const targetIsTown = !isMafiaRole(role);
+    if (targetIsTown && meta.phase === "voting") await db.ref(`rooms/${roomCode}/chat`).push({ text: "😢 خرج أحد الصالحين بالتصويت.", sys: true, sfx: Math.random() < 0.5 ? "Cry" : "Inbasatet" });
     for (const [voterUid, picked] of Object.entries(v || {})) {
       if (parseInt(picked, 10) !== c) continue;
       const vs = Object.entries(slots).find(([, s]) => s?.uid === voterUid);
@@ -1773,6 +1774,7 @@ async function resolveRevenge() {
     const r = publicDeck?.[pick] || "citizen";
     await sysMsg(`🌱 اختار ${youthLabel} اللاعب #${pick} (${slots[pick]?.name || ""}) ليخرج معه.`);
     await killCard(pick, "خرج مع فتى الصالحين", "youthTook");
+    if (!isMafiaRole(r)) await db.ref(`rooms/${roomCode}/chat`).push({ text: "🌱 أخذ الفتى معه أحد الصالحين.", sys: true, sfx: "Aoozbelah" });
     if (yUid) await recordEvent(yUid, isMafiaRole(r) ? "youthMafia" : "youthTown", isMafiaRole(r) ? 3 : -3, 0, isMafiaRole(r) ? "youth_mafia" : "youth_town");
   } else await sysMsg(`🌱 لم يختر ${youthLabel} أحداً ليخرج معه.`);
   if (!(await checkWinner())) { if (nextStage === "night") await startNight(); else await startInterrogation(sil); }
@@ -2171,14 +2173,15 @@ const SFX = {
 };
 const queue = [];
 // ملفات الصوت من مجلد sounds (وإذا تعذر ملف يعمل الصوت المولّد بدلاً منه)
-const FILES = ["Intro","Click","Select","Vote","Tick","Night","Shot","Ambulance","Thankyou","Sheikh","Evil","Cry","Heart","Victory","Keyboard"];
+const FILES = ["Intro","Click","Select","Vote","Tick","Night","Shot","Ambulance","Thankyou","Sheikh","Evil","Cry","Heart","Victory","Keyboard","Yahala","Aoozbelah","Latomarer","Inbasatet","Laywatrezlak","Walaat","Yakhater","Faas"];
 const buffers = {};
 let loading = false, master = null, amb = null, ambName = null;
 function loadSounds() {
   if (loading || !actx) return;
   loading = true;
   master = actx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(actx.destination);
-  FILES.forEach(n => fetch(`sounds/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+  const variants = ["Cry","Shot","Ambulance","Sheikh","Evil","Victory","Vote"].flatMap(n => [`${n}2`, `${n}3`]);
+  [...FILES, ...variants].forEach(n => fetch(`sounds/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
     .then(a => new Promise((ok, no) => actx.decodeAudioData(a, ok, no)))
     .then(b => { buffers[n] = b; }).catch(() => console.warn("sound missing:", n)));
 }
@@ -2187,10 +2190,15 @@ function source(name, vol, loop = false) {
   s.buffer = buffers[name]; s.loop = loop; g.gain.value = vol; s.connect(g).connect(master); s.start();
   return s;
 }
+const lastPick = {};
 function fx(name, max, vol, fallback) {
-  if (!buffers[name]) return fallback ? fallback() : 0;
-  const d = Math.min(buffers[name].duration, max);
-  source(name, vol).stop(actx.currentTime + d);
+  let list = [name, `${name}2`, `${name}3`].filter(n => buffers[n]);
+  if (!list.length) return fallback ? fallback() : 0;
+  if (list.length > 1) list = list.filter(n => n !== lastPick[name]);
+  const pick = list[Math.floor(Math.random() * list.length)];
+  lastPick[name] = pick;
+  const d = Math.min(buffers[pick].duration, max);
+  source(pick, vol).stop(actx.currentTime + d);
   return d;
 }
 function ambience(name) {
@@ -2200,6 +2208,9 @@ function ambience(name) {
   amb = name ? source(name, name === "Intro" ? 0.35 : name === "Night" ? 0.6 : 0.9, true) : null;
 }
 document.addEventListener("pointerdown", loadSounds, true);
+["Cry","Inbasatet","Aoozbelah","Yahala","Latomarer","Walaat","Yakhater","Laywatrezlak"].forEach(n => { if (n !== "Cry") SFX[n] = () => fx(n, 6, 1); });
+SFX.Cry = () => SFX.cry();
+SFX.Faas = () => fx("Faas", 6, 1);
 const synth = { ...SFX };
 Object.assign(SFX, {
   shot: () => fx("Shot", 4, 1, synth.shot),
@@ -2239,7 +2250,13 @@ addChat = function (m) {
   if (!m?.sys || Date.now() - chatStart < 2500) return;
   if (m.text.includes("محاولة اغتيال ناجحة")) play("shot");
   else if (m.text.includes("محاولة اغتيال فاشلة")) play("ambulance");
-  else if (m.text.startsWith("💀 خرج")) play("cry");
+  else if (m.sfx) play(m.sfx);
+  else if (m.text === "🎲 بدء اللعبة") play("Yahala");
+  else if (m.text.startsWith("💀 خرج لاعب من ختم الصلاح")) play("Latomarer");
+  else if (m.text.startsWith("🪓 تعادل")) play("Walaat");
+  else if (m.text === "🪓 انتهى تصويت المقصلة.") play("Faas");
+  else if (m.text.startsWith("⚖️") && m.text.includes("»: صحيح")) play("Yakhater");
+  else if (m.text.startsWith("⚖️") && m.text.includes("»: خاطئ")) play("Laywatrezlak");
 };
 
 let sPhase = null, sEnded = null, sVotes = 0, sTick = "", sheikhHit = false, beat = 0;
