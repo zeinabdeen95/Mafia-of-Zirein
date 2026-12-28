@@ -186,7 +186,7 @@
 
 🎭 الأدوار
 كبير الدار ✨: يعرف الكلمة، يشارك بردّك في «كلمة الباب»، يقيّم ردود أهل الدار، يستفهم ليلاً لكشف الدخلاء (+2)، ويعتمد قرار التخمين النهائي أولاً.
-ابن الدار 🌱: يعرف الكلمة، يشارك في «كلمة الباب»، وإذا خرج يختار مرافقاً (±3)، وينتقل إليه تحكيم التخمين إن انتهت مهلة كبير الدار وكان حياً.
+الابن البار 🌱: يعرف الكلمة، يشارك في «كلمة الباب»، وإذا خرج يختار مرافقاً (±3)، وينتقل إليه تحكيم التخمين إن انتهت مهلة كبير الدار وكان حياً.
 المسعف ✚: يعرف الكلمة، يشارك في «كلمة الباب»، ويحمي لاعباً كل ليلة (+3).
 فرد من أهل الدار 🏠: يعرف الكلمة، يشارك بردّك في «كلمة الباب».
 دخيل قناص 🎯 / كاتم الصوت 🤐 / دخيل عادي 🥷: لا يعرفون الكلمة، يشاركون في الدردشة السرية والتخمين.
@@ -257,7 +257,7 @@
 
     <div class="legend-box">
       <b>معاني رموز الأعمدة:</b><br>
-      <b>⭐</b> النقاط · <b>🏆</b> مرات الفوز · <b>🗳️💀</b> خروج بالتصويت · <b>🎯+</b> قنص ناجح · <b>✚+</b> إسعاف ناجح · <b>🌱+</b> إخراج دخيل مع ابن الدار · <b>🌱-</b> إخراج واحد من أهل الدار مع ابن الدار · <b>👍🗳️</b> تصويت صحيح على دخيل · <b>👎🗳️</b> تصويت خاطئ من أهل الدار على واحد من أهل الدار · <b>✨+</b> كشف كبير الدار لدخيل · <b>🎯ن</b> نقاط التخمين · <b>🔓</b> كشف تلميح للدخلاء (-1).
+      <b>⭐</b> النقاط · <b>🏆</b> مرات الفوز · <b>🗳️💀</b> خروج بالتصويت · <b>🎯+</b> قنص ناجح · <b>✚+</b> إسعاف ناجح · <b>🌱+</b> إخراج دخيل مع الابن البار · <b>🌱-</b> إخراج واحد من أهل الدار مع الابن البار · <b>👍🗳️</b> تصويت صحيح على دخيل · <b>👎🗳️</b> تصويت خاطئ من أهل الدار على واحد من أهل الدار · <b>✨+</b> كشف كبير الدار لدخيل · <b>🎯ن</b> نقاط التخمين · <b>🔓</b> كشف تلميح للدخلاء (-1).
     </div>
 
     <button type="button" class="btn btn-gold mt-8" onclick="closeModal('summary-modal')">إغلاق</button>
@@ -473,7 +473,7 @@ const ROLES = {
   mafia:          { title: "دخيل", icon: "🥷", help: "لا تعرف الكلمة؛ تشارك في الدردشة السرية والتخمين والنقاش." },
   sheikh:         { title: "كبير الدار", icon: "✨", help: "تشارك بردّك في كلمة الباب، وتعتمد الانتقال للتقييم، وتقيّم الردود، وتستفهم ليلاً." },
   medic:          { title: "المسعف", icon: "✚", help: "تحمي لاعباً كل ليلة من الاغتيال." },
-  youth:          { title: "ابن الدار", icon: "🌱", help: "إذا خرجت تختار لاعباً يخرج معك، وينتقل إليك تحكيم التخمين إن انتهت مهلة كبير الدار وكان حياً." },
+  youth:          { title: "الابن البار", icon: "🌱", help: "إذا خرجت تختار لاعباً يخرج معك، وينتقل إليك تحكيم التخمين إن انتهت مهلة كبير الدار وكان حياً." },
   citizen:        { title: "فرد من أهل الدار", icon: "🏠", help: "تعرف الكلمة؛ اكتب ردّك في كلمة الباب." }
 };
 
@@ -490,7 +490,7 @@ const SEAL_WRITER_ROLES = ["sheikh", "medic", "youth", "citizen"];
 const PHASE_LABEL = {
   lobby: "بانتظار اختيار الكروت وبدء القرعة", seal: "كلمة الباب", sealjudge: "تقييم ردود أهل الدار (كبير الدار)",
   discussion: "نقاش", voting: "تصويت أولي (بدون حديث)", guillotine: "تصويت المقصلة (بدون حديث)",
-  night: "الليل", interrogation: "جولة الاستجواب", revenge: "قرار ابن الدار", game_over: "انتهت اللعبة 🏆"
+  night: "الليل", interrogation: "جولة الاستجواب", revenge: "قرار الابن البار", game_over: "انتهت اللعبة 🏆"
 };
 
 const NIGHT_SECS = 30, SEAL_PHASES = ["seal", "sealjudge"], VOTE_PHASES = ["voting", "guillotine"];
@@ -1003,7 +1003,7 @@ function renderGuessPanel() {
   if (!gs.active) desc.textContent = "تم اعتماد قرار كبير الدار النهائي على التخمين.";
   else if (gs.stage === "writing") desc.textContent = gs.byUid === uid ? "اكتب تخمينك للكلمة السرية الآن قبل انتهاء الوقت!" : "أحد أعضاء الدخلاء يكتب التخمين الآن...";
   else if (gs.stage === "judge_sheikh") desc.textContent = mySecret?.role === "sheikh" ? "يا كبير الدار: راجع قرار AI واعتمد قرارك النهائي." : "بانتظار اعتماد كبير الدار النهائي للتخمين.";
-  else desc.textContent = mySecret?.role === "youth" ? "انتهت مهلة كبير الدار — يا ابن الدار احكم على التخمين فوراً!" : "انتهت مهلة كبير الدار — انتقل التحكيم إلى ابن الدار.";
+  else desc.textContent = mySecret?.role === "youth" ? "انتهت مهلة كبير الدار — أيها الابن البار احكم على التخمين فوراً!" : "انتهت مهلة كبير الدار — انتقل التحكيم إلى الابن البار.";
 }
 
 function getAliveNightRoles() {
@@ -1160,7 +1160,7 @@ function tick(now) {
   const gs = meta.guessState, guessPaused = Boolean(gs?.active);
   if (meta.phase !== "revenge") {
     const actModal = document.getElementById("action-modal");
-    if (actModal?.classList.contains("show") && document.getElementById("act-title")?.textContent === "🌱 قرار ابن الدار") { closeModal("action-modal"); document.getElementById("act-close").classList.remove("hidden"); }
+    if (actModal?.classList.contains("show") && document.getElementById("act-title")?.textContent === "🌱 قرار الابن البار") { closeModal("action-modal"); document.getElementById("act-close").classList.remove("hidden"); }
   }
   const gTxt = document.getElementById("game-timer-txt");
   if (meta.gameEndTime && !["lobby", "game_over"].includes(meta.phase) && !meta.gameEnded && !guessPaused && !meta.postLossMafiaActive) {
@@ -1208,8 +1208,8 @@ function tick(now) {
     btnEnd.classList.toggle("hidden", meta.activeSpeakerUid !== uid);
   } else if (meta.phaseEndTime && ["voting", "guillotine", "night", "revenge"].includes(meta.phase)) {
     const left = Math.max(0, Math.ceil((meta.phaseEndTime - now) / 1000));
-    spBanner.classList.remove("hidden"); spLbl.textContent = meta.phase === "revenge" ? "انتظار ابن الدار" : "الوقت"; spTxt.textContent = `${left}ث`;
-    spWho.textContent = meta.phase === "revenge" ? "🌱 بانتظار قرار ابن الدار" : (PHASE_LABEL[meta.phase] || meta.phase); btnEnd.classList.add("hidden");
+    spBanner.classList.remove("hidden"); spLbl.textContent = meta.phase === "revenge" ? "انتظار الابن البار" : "الوقت"; spTxt.textContent = `${left}ث`;
+    spWho.textContent = meta.phase === "revenge" ? "🌱 بانتظار قرار الابن البار" : (PHASE_LABEL[meta.phase] || meta.phase); btnEnd.classList.add("hidden");
   } else spBanner.classList.add("hidden");
 
   updateChatLock();
@@ -1233,17 +1233,17 @@ async function handleGuessTimeout(gs) {
     await sysMsg("⌛ انتهى وقت كتابة التخمين — ضاعت الفرصة، واستُكملت اللعبة."); await resumeTimersAfterGuess(gs);
   } else if (gs.stage === "judge_sheikh") {
     if (!isYouthAlive()) {
-      await sysMsg("⌛ انتهت مهلة كبير الدار وابن الدار غير متاح — ضاعت فرصة التخمين، واستُكملت اللعبة.");
+      await sysMsg("⌛ انتهت مهلة كبير الدار والابن البار غير متاح — ضاعت فرصة التخمين، واستُكملت اللعبة.");
       if (gs.isPostLoss) await endGame("town", "🏆", "فاز أهل الدار!", "🏆 فاز أهل الدار وانتهى الجيم!", 0, { lockedWinner: "town", forceFinalize: true });
       else await resumeTimersAfterGuess(gs);
       return;
     }
-    await sysMsg("⌛ لم يجب كبير الدار خلال مهلة الحكم — انتقل التحكيم تلقائياً إلى ابن الدار.");
+    await sysMsg("⌛ لم يجب كبير الدار خلال مهلة الحكم — انتقل التحكيم تلقائياً إلى الابن البار.");
     await db.ref(`rooms/${roomCode}/meta/guessState`).update({ stage: "judge_youth", deadline: Date.now() + speakMs });
   } else if (gs.stage === "judge_youth") {
     const judgedAt = Date.now();
     await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, needsAiEval: false, stage: "done", verdict: "auto_correct", judgedAt: null });
-    await applyGuessJudgmentOnHost({ isCorrect: true, isPostLoss: Boolean(gs.isPostLoss), guessText: gs.guessText || "", aiStatus: "انتهت مهلة ابن الدار", at: judgedAt });
+    await applyGuessJudgmentOnHost({ isCorrect: true, isPostLoss: Boolean(gs.isPostLoss), guessText: gs.guessText || "", aiStatus: "انتهت مهلة الابن البار", at: judgedAt });
   }
 }
 
@@ -1298,7 +1298,7 @@ async function forceAdvancePhase() {
     if (p === "seal") await startSealJudge(); else if (p === "discussion") { await sysMsg("⏹️ انتهت جولة النقاش."); await startVoting(); }
     else if (p === "voting") await finishInitialVote(); else if (p === "guillotine") await finishGuillotine();
     else if (p === "night") await finishNight(); else if (p === "interrogation") await finishInterrogationToVoting();
-    else if (p === "revenge") { if (meta.phaseEndTime && Date.now() < meta.phaseEndTime) return toast("انتظر انتهاء وقت ابن الدار أولاً", "err"); await resolveRevenge(); }
+    else if (p === "revenge") { if (meta.phaseEndTime && Date.now() < meta.phaseEndTime) return toast("انتظر انتهاء وقت الابن البار أولاً", "err"); await resolveRevenge(); }
   } finally { busy = false; }
 }
 
@@ -1726,7 +1726,7 @@ async function resolveExits(cards, v) {
   }
   if (await checkWinner()) return;
   if (youthExit?.uid && aliveCards().length > 0) {
-    await sysMsg(`🌱 خرج ابن الدار #${youthExit.card} (${slots[youthExit.card]?.name || ""}) وبانتظار اختياره لمن يخرج معه.`);
+    await sysMsg(`🌱 خرج الابن البار #${youthExit.card} (${slots[youthExit.card]?.name || ""}) وبانتظار اختياره لمن يخرج معه.`);
     await metaUpdate({ phase: "revenge", revengeUid: youthExit.uid, revengeId: Date.now(), revengeNext: "night", youthRevengePick: null, phaseEndTime: Date.now() + (meta.speakSecs || 55) * 1000 });
   }
 }
@@ -1757,7 +1757,7 @@ async function finishNight() {
     if (!isMafiaRole(role)) { const sn = Object.entries(publicDeck || {}).find(([, r]) => r === "mafia_sniper"); const sniperUid = meta.sniperOwnerUid || (sn ? slots[sn[0]]?.uid : null); if (sniperUid) await recordEvent(sniperUid, "sniperHits", 3, 0, "sniper_hit"); }
     if (await checkWinner()) return;
     if (role === "youth" && victimUid && aliveCards().length > 0) {
-      await sysMsg(`🌱 ابن الدار #${target} (${slots[target]?.name || ""}) خرج بالاغتيال وبانتظار اختياره لمن يخرج معه.`);
+      await sysMsg(`🌱 الابن البار #${target} (${slots[target]?.name || ""}) خرج بالاغتيال وبانتظار اختياره لمن يخرج معه.`);
       await metaUpdate({ phase: "revenge", revengeUid: victimUid, revengeId: Date.now(), pendingSilence: silenced || null, revengeNext: "interrogation", youthRevengePick: null, phaseEndTime: Date.now() + (meta.speakSecs || 55) * 1000 });
       return;
     }
@@ -1771,13 +1771,13 @@ async function finishNight() {
 
 async function resolveRevenge() {
   const pick = meta.youthRevengePick ? parseInt(meta.youthRevengePick, 10) : null, sil = meta.pendingSilence || null, yUid = meta.revengeUid || null, nextStage = meta.revengeNext || "interrogation";
-  const youthSlot = Object.entries(slots).find(([, s]) => s?.uid === yUid), youthLabel = youthSlot ? `#${youthSlot[0]} (${youthSlot[1]?.name || ""})` : "ابن الدار";
+  const youthSlot = Object.entries(slots).find(([, s]) => s?.uid === yUid), youthLabel = youthSlot ? `#${youthSlot[0]} (${youthSlot[1]?.name || ""})` : "الابن البار";
   await metaUpdate({ youthRevengePick: null, revengeUid: null, pendingSilence: null, revengeNext: null });
   if (pick && slots[pick]?.alive) {
     const r = publicDeck?.[pick] || "citizen";
     await sysMsg(`🌱 اختار ${youthLabel} اللاعب #${pick} (${slots[pick]?.name || ""}) ليخرج معه.`);
-    await killCard(pick, "خرج مع ابن الدار", "youthTook");
-    if (!isMafiaRole(r)) await db.ref(`rooms/${roomCode}/chat`).push({ text: "🌱 أخذ ابن الدار معه أحد أهل الدار.", sys: true, sfx: "Aoozbelah" });
+    await killCard(pick, "خرج مع الابن البار", "youthTook");
+    if (!isMafiaRole(r)) await db.ref(`rooms/${roomCode}/chat`).push({ text: "🌱 أخذ الابن البار معه أحد أهل الدار.", sys: true, sfx: "Aoozbelah" });
     if (yUid) await recordEvent(yUid, isMafiaRole(r) ? "youthMafia" : "youthTown", isMafiaRole(r) ? 3 : -3, 0, isMafiaRole(r) ? "youth_mafia" : "youth_town");
   } else await sysMsg(`🌱 لم يختر ${youthLabel} أحداً ليخرج معه.`);
   if (!(await checkWinner())) { if (nextStage === "night") await startNight(true); else await startInterrogation(sil); }
@@ -2088,7 +2088,7 @@ function openNightModal() {
   showModal("action-modal");
 }
 
-function openYouthRevenge() { const list = document.getElementById("act-list"); list.innerHTML = ""; document.getElementById("act-title").textContent = "🌱 قرار ابن الدار"; document.getElementById("act-close").classList.add("hidden"); for (const c of aliveCards()) { const b = document.createElement("button"); b.className = "btn btn-red"; b.textContent = `#${c} - ${slots[c].name}`; b.onclick = async () => { await db.ref(`rooms/${roomCode}/meta/youthRevengePick`).set(c); closeModal("action-modal"); document.getElementById("act-close").classList.remove("hidden"); }; list.appendChild(b); } showModal("action-modal"); }
+function openYouthRevenge() { const list = document.getElementById("act-list"); list.innerHTML = ""; document.getElementById("act-title").textContent = "🌱 قرار الابن البار"; document.getElementById("act-close").classList.add("hidden"); for (const c of aliveCards()) { const b = document.createElement("button"); b.className = "btn btn-red"; b.textContent = `#${c} - ${slots[c].name}`; b.onclick = async () => { await db.ref(`rooms/${roomCode}/meta/youthRevengePick`).set(c); closeModal("action-modal"); document.getElementById("act-close").classList.remove("hidden"); }; list.appendChild(b); } showModal("action-modal"); }
 
 function showRoleModal() {
   if (!mySecret) return toast("لم يصلك دورك بعد", "err");
@@ -2176,7 +2176,7 @@ const SFX = {
 };
 const queue = [];
 // ملفات الصوت من مجلد sounds (وإذا تعذر ملف يعمل الصوت المولّد بدلاً منه)
-const FILES = ["Intro2","Click","Select","Vote","Tick","Night","Shot","Ambulance","Thankyou","Sheikh","Evil","Cry","Heart","Victory","Keyboard","Yahala","Aoozbelah","Latomarer","Inbasatet","Laywatrezlak","Walaat","Yakhater","Faas"];
+const FILES = ["Intro2","Click","Select","Vote","Tick","Night","Shot","Ambulance","Thankyou","Sheikh","Evil","Cry","Heart","Victory","Keyboard","Yahala","Aoozbelah","Latomarer","Inbasatet","Laywatrezlak","Walaat","Yakhater","Faas","Suspense","Maqsala"];
 const buffers = {};
 let loading = false, master = null, amb = null, ambName = null;
 function loadSounds() {
@@ -2287,7 +2287,7 @@ setInterval(() => {
 
   if (now >= freeAt && queue.length) { ambience(null); freeAt = now + SFX[queue.shift()]() * 1000 + 300; return; }
   if (!idle) return;
-  const bg = phase === "night" ? "Night" : phase === "interrogation" ? "Heart" : phase === "lobby" ? "Intro2" : null;
+  const bg = phase === "night" ? "Night" : phase === "interrogation" || phase === "discussion" ? "Heart" : phase === "voting" ? "Suspense" : phase === "guillotine" ? "Maqsala" : phase === "lobby" ? "Intro2" : null;
   ambience(bg);
   if (bg && buffers[bg]) return;
   // خلفيات متكررة (beat يزيد كل 0.25 ثانية)
