@@ -1731,8 +1731,10 @@ async function resolveExits(cards, v) {
   }
 }
 
-async function startNight() {
-  if (meta?.gameEnded || meta?.phase === "revenge") return;
+async function startNight(fromRevenge = false) {
+  const wait = faasUntil - Date.now();
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  if (meta?.gameEnded || (!fromRevenge && meta?.phase === "revenge")) return;
   await metaUpdate({ revengeNext: null });
   const nSnap = await db.ref(`rooms/${roomCode}/meta/nightCount`).transaction(v => (v || 0) + 1), nightNum = nSnap.snapshot.val() || 1;
   const hasAnyNightRole = Object.entries(publicDeck || {}).some(([c, r]) => slots[c]?.alive && ["mafia_sniper", "mafia_silencer", "medic", "sheikh"].includes(r));
@@ -1778,7 +1780,7 @@ async function resolveRevenge() {
     if (!isMafiaRole(r)) await db.ref(`rooms/${roomCode}/chat`).push({ text: "🌱 أخذ ابن الدار معه أحد أهل الدار.", sys: true, sfx: "Aoozbelah" });
     if (yUid) await recordEvent(yUid, isMafiaRole(r) ? "youthMafia" : "youthTown", isMafiaRole(r) ? 3 : -3, 0, isMafiaRole(r) ? "youth_mafia" : "youth_town");
   } else await sysMsg(`🌱 لم يختر ${youthLabel} أحداً ليخرج معه.`);
-  if (!(await checkWinner())) { if (nextStage === "night") await startNight(); else await startInterrogation(sil); }
+  if (!(await checkWinner())) { if (nextStage === "night") await startNight(true); else await startInterrogation(sil); }
 }
 
 async function startInterrogation(pendingSilence = null) {
@@ -2211,7 +2213,7 @@ function ambience(name) {
 document.addEventListener("pointerdown", loadSounds, true);
 ["Cry","Inbasatet","Aoozbelah","Yahala","Latomarer","Walaat","Yakhater","Laywatrezlak"].forEach(n => { if (n !== "Cry") SFX[n] = () => fx(n, 6, 1); });
 SFX.Cry = () => SFX.cry();
-SFX.Faas = () => fx("Faas", 6, 1);
+SFX.Faas = () => fx("Faas", 120, 1);
 const synth = { ...SFX };
 Object.assign(SFX, {
   shot: () => fx("Shot", 4, 1, synth.shot),
@@ -2243,6 +2245,7 @@ document.addEventListener("change", e => {
 }, true);
 
 // أحداث معلنة من سجل المحادثة (مع تجاهل السجل القديم عند الدخول)
+let faasUntil = 0;
 const baseAddChat = addChat;
 let chatStart = 0;
 addChat = function (m) {
@@ -2255,7 +2258,7 @@ addChat = function (m) {
   else if (m.text === "🎲 بدء اللعبة") play("Yahala");
   else if (m.text.startsWith("💀 خرج لاعب من كلمة الباب")) play("Latomarer");
   else if (m.text.startsWith("🪓 تعادل")) play("Walaat");
-  else if (m.text === "🪓 انتهى تصويت المقصلة.") play("Faas");
+  else if (m.text === "🪓 انتهى تصويت المقصلة.") { faasUntil = Date.now() + (buffers.Faas ? buffers.Faas.duration * 1000 + 700 : 0); play("Faas"); }
   else if (m.text.startsWith("⚖️") && m.text.includes("»: صحيح")) play("Yakhater");
   else if (m.text.startsWith("⚖️") && m.text.includes("»: خاطئ")) play("Laywatrezlak");
 };
