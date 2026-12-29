@@ -137,6 +137,8 @@
     .cover { width: 100%; height: auto; display: block; border-radius: 18px; border: 1px solid var(--border); box-shadow: 0 18px 40px rgba(0,0,0,.7); }
     .btn-gold { box-shadow: 0 4px 14px rgba(201,151,90,.25); }
     .card-box, .p-card { box-shadow: inset 0 1px 0 rgba(255,225,180,.07); }
+    #guess-panel.guess-full { position:fixed; inset:0; z-index:8500; margin:0; border-radius:0; overflow-y:auto; display:flex; flex-direction:column; justify-content:safe center; background:#1b0808 !important; font-size:1.2rem; }
+    #guess-panel.guess-full * { font-size:max(1em, 1rem); }
   </style>
 </head>
 <body>
@@ -187,11 +189,16 @@
 🎭 الأدوار
 كبير الدار ✨: يعرف الكلمة، يشارك بردّك في «كلمة الباب»، يقيّم ردود أهل الدار، يستفهم ليلاً لكشف الدخلاء (+2)، ويعتمد قرار التخمين النهائي أولاً.
 الابن البار 🌱: يعرف الكلمة، يشارك في «كلمة الباب»، وإذا خرج يختار مرافقاً (±3)، وينتقل إليه تحكيم التخمين إن انتهت مهلة كبير الدار وكان حياً.
-المسعف ✚: يعرف الكلمة، يشارك في «كلمة الباب»، ويحمي لاعباً كل ليلة (+3).
+المسعف ☾: يعرف الكلمة، يشارك في «كلمة الباب»، ويحمي لاعباً كل ليلة (+3).
 فرد من أهل الدار 🏠: يعرف الكلمة، يشارك بردّك في «كلمة الباب».
 دخيل قناص 🎯 / كاتم الصوت 🤐 / دخيل عادي 🥷: لا يعرفون الكلمة، يشاركون في الدردشة السرية والتخمين.
 
-تسلسل الجولة: كلمة الباب ✋ ← تقييم أهل الدار ✨ ← نقاش 💬 ← تصويت/مقصلة 🗳️/🪓 ← ليل 🌙 ← استجواب 🎤.</p>
+تسلسل الجولة: كلمة الباب ✋ ← تقييم أهل الدار ✨ ← نقاش 💬 ← تصويت/مقصلة 🗳️/🪓 ← ليل 🌙 ← استجواب 🎤.
+
+🚫 ممنوع خلال اللعب: الاتهام، أو الدفاع عن النفس، أو التصريح بالدور. ارتكاب هذه المخالفات قد يعرّضك للإنذار أو الطرد من قِبل المضيف.
+
+🔓 التلميحات: الأول مجاني، والثاني -2، والثالث وما بعده -4 من كل دخيل.
+🎯 التخمين: فرصة واحدة. مكافأة الصحيح +2 قبل الليل الأول، +1 قبل الثاني، ثم 0. الخاطئ -1.</p>
     <button type="button" class="btn btn-gold mt-8" onclick="closeModal('rules-modal')">إغلاق التعليمات</button>
   </div>
 </div>
@@ -223,20 +230,21 @@
   <div class="card-box" style="width:100%; max-width:460px; border:2px solid var(--gold); margin:0; max-height:92vh; overflow-y:auto;">
     <h3 class="font-kufi" style="color:var(--gold-light); text-align:center; font-size:1.3rem;">📊 ملخص الجيم والنقاط</h3>
     <div id="sum-result" class="font-kufi" style="text-align:center; font-size:1.15rem; margin:6px 0 10px;"></div>
+    <div id="sum-head" class="font-kufi" style="color:var(--gold-light); text-align:center;"></div>
     <div class="secret-box" style="margin:8px 0;">
       <div style="font-size:0.82rem; color:var(--gold-light);">الكلمة السرية:</div>
       <div id="sum-word" class="font-kufi" style="font-size:1.3rem; font-weight:700;">---</div>
     </div>
 
     <div class="font-kufi" style="color:var(--gold-light); font-size:0.95rem; margin-bottom:6px;">🎭 كشف الأدوار</div>
-    <div id="sum-roles" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+    <div class="sum-scroll"><table class="sum-table"><thead><tr><th>رقم اللاعب</th><th>اسم اللاعب</th><th>الدور</th><th>التلميح</th></tr></thead><tbody id="sum-roles"></tbody></table></div>
 
     <div id="sum-round-title" class="font-kufi" style="color:var(--gold-light); font-size:0.98rem; margin-top:8px;">الجولة رقم (1) — نقاط الجيم الحالي</div>
     <div class="sum-scroll">
       <table class="sum-table">
         <thead>
           <tr>
-            <th>الاسم</th><th>⭐</th><th>🏆</th><th>🗳️💀</th><th>🎯+</th><th>✚+</th><th>🌱+</th><th>🌱-</th><th>👍🗳️</th><th>👎🗳️</th><th>✨+</th><th>🎯ن</th><th>🔓</th>
+            <th>الاسم</th><th>⭐</th><th>🏆</th><th>🗳️💀</th><th>🎯+</th><th>☾+</th><th>🌱</th><th>🗳️</th><th>✨+</th><th>✅</th><th>🔓</th>
           </tr>
         </thead>
         <tbody id="sum-body"></tbody>
@@ -248,17 +256,14 @@
       <table class="sum-table">
         <thead>
           <tr>
-            <th>الاسم</th><th>⭐</th><th>🏆</th><th>🗳️💀</th><th>🎯+</th><th>✚+</th><th>🌱+</th><th>🌱-</th><th>👍🗳️</th><th>👎🗳️</th><th>✨+</th><th>🎯ن</th><th>🔓</th>
+            <th>الاسم</th><th>⭐</th><th>🏆</th><th>🗳️💀</th><th>🎯+</th><th>☾+</th><th>🌱</th><th>🗳️</th><th>✨+</th><th>✅</th><th>🔓</th>
           </tr>
         </thead>
         <tbody id="sum-total-body"></tbody>
       </table>
     </div>
 
-    <div class="legend-box">
-      <b>معاني رموز الأعمدة:</b><br>
-      <b>⭐</b> النقاط · <b>🏆</b> مرات الفوز · <b>🗳️💀</b> خروج بالتصويت · <b>🎯+</b> قنص ناجح · <b>✚+</b> إسعاف ناجح · <b>🌱+</b> إخراج دخيل مع الابن البار · <b>🌱-</b> إخراج واحد من أهل الدار مع الابن البار · <b>👍🗳️</b> تصويت صحيح على دخيل · <b>👎🗳️</b> تصويت خاطئ من أهل الدار على واحد من أهل الدار · <b>✨+</b> كشف كبير الدار لدخيل · <b>🎯ن</b> نقاط التخمين · <b>🔓</b> كشف تلميح للدخلاء (-1).
-    </div>
+    <div class="legend-box"><b>معاني الرموز:</b><br>⭐ النقاط · 🏆 مرات الفوز · 🗳️💀 خروج بالتصويت · 🎯+ قنص ناجح · ☾+ إسعاف ناجح · 🌱 ‎+/-3 اختيار رفيق الابن البار · 🗳️ ‎+/-2 قرار التصويت · ✨+ كشف كبير الدار لدخيل · ✅ نقاط التخمين · 🔓 كشف تلميح.</div>
 
     <button type="button" class="btn btn-gold mt-8" onclick="closeModal('summary-modal')">إغلاق</button>
   </div>
@@ -284,6 +289,7 @@
           <label for="cfg-seal-mode">تقييم كلمة الباب</label>
           <select id="cfg-seal-mode">
             <option value="ai" selected>ذكي (AI) + اعتماد كبير الدار للغير مرتبط فقط</option>
+            <option value="auto">AI بالكامل (بدون تدخل كبير الدار بعد التقييم)</option>
             <option value="sheikh">تقليدي (كبير الدار يقيّم جميع الردود)</option>
           </select>
         </div>
@@ -443,28 +449,24 @@ const auth = firebase.auth(), db = firebase.database();
 const SEAL_AI_ENDPOINT = "https://mafia-seal-judge.zeinabdeen95.workers.dev";
 
 const WORDS = [
-  "المطار", "القطار", "الحافلة", "الدراجة", "الطائرة", "المروحية", "الغواصة", "القارب",
-  "المصعد", "المحطة", "المدرسة", "الجامعة", "المستشفى", "الصيدلية", "المخبز", "المطعم",
-  "المسجد", "الملعب", "المسبح", "المصنع", "المزرعة", "البنك", "المحكمة", "السجن",
-  "الفندق", "المسرح", "السينما", "الحلاق", "النجار", "الحداد", "الخياط", "الطبيب",
-  "المعلم", "المهندس", "القاضي", "الطيار", "البحار", "المزارع", "الصياد", "الرسام",
-  "الهاتف", "الحاسوب", "التلفاز", "المذياع", "الكاميرا", "الثلاجة", "الغسالة", "المكنسة",
-  "المروحة", "المدفأة", "المكواة", "الخلاط", "الفرن", "المصباح", "البطارية", "الشاحن",
-  "السماعة", "الطابعة", "الشاشة", "الروبوت", "الكرسي", "الطاولة", "السرير", "الخزانة",
-  "المكتب", "الرف", "المشط", "الفرشاة", "الصابون", "المنشفة", "المقص", "المطرقة",
-  "المسمار", "المفك", "المنشار", "المجرفة", "الدلو", "الحبل", "الشبكة", "السلسلة",
-  "النظارة", "الخاتم", "القلادة", "الحذاء", "القبعة", "المعطف", "الحزام", "الحقيبة",
-  "المظلة", "القفاز", "القلم", "الممحاة", "المبراة", "السبورة", "الطبشور", "الكتاب",
-  "الجريدة", "التقويم", "الشهادة", "الجواز", "الأسد", "النمر", "الفيل", "الزرافة",
-  "القرد", "الدب", "الأرنب", "القنفذ", "الضفدع", "التمساح", "البطريق", "النعامة",
-  "الببغاء", "الطاووس", "الحمامة", "النملة", "البعوضة", "القرش", "الأخطبوط", "السنجاب",
-  "البطيخ", "الموز", "التفاح", "البرتقال", "المانجا", "الفراولة", "الأناناس", "الكرز",
-  "المشمش", "الخوخ", "الخيار", "البندورة", "البطاطا", "البصل", "الثوم", "الجزر",
-  "الباذنجان", "الفلفل", "الذرة", "الفطر", "المنسف", "الكنافة", "الفلافل", "الحمص",
-  "الشوربة", "الأرز", "المعكرونة", "البيتزا", "الشوكولاتة", "المثلجات", "الشمس", "القمر",
-  "النجوم", "المذنب", "المجرة", "الكوكب", "الضباب", "العاصفة", "الإعصار", "الفيضان",
-  "العيد", "العرس", "الميلاد", "السفر", "النوم", "الضحك", "السباحة", "التسوق",
-  "الطبخ", "الشطرنج"
+  "الصبر", "الغيرة", "الحنين", "الفضول", "الندم", "الأمل", "الخجل", "الكرم",
+  "البخل", "الشجاعة", "الغرور", "التواضع", "الوفاء", "الخيانة", "الثقة", "الشك",
+  "الحظ", "القدر", "الصدفة", "العادة", "الانتظار", "النسيان", "التردد", "المفاجأة",
+  "الملل", "الحماس", "القلق", "الطمأنينة", "العتاب", "المسامحة", "الاعتذار", "المجاملة",
+  "النصيحة", "الإشاعة", "السر", "الوعد", "الأمانة", "الهيبة", "الوقت", "المستقبل",
+  "الماضي", "الفرصة", "البداية", "النهاية", "التكرار", "السرعة", "البطء", "الزحمة",
+  "الضجيج", "الفراغ", "المسافة", "الاتجاه", "التأخير", "الموعد", "العمر", "الطفولة",
+  "الإرث", "السمعة", "الشهرة", "الرزق", "الدين", "القسط", "الخصم", "الأجرة",
+  "الضريبة", "الربح", "الخسارة", "المزاد", "الجمعية", "الكفالة", "التأمين", "الإيجار",
+  "الميراث", "المهر", "الهدية", "العيدية", "الطابور", "الإشارة", "المطب", "الازدحام",
+  "المخالفة", "الرخصة", "التوقيع", "البصمة", "كلمة المرور", "الإشعار", "التحديث", "النسخة",
+  "الفهرس", "العنوان", "الملخص", "المسودة", "الدور", "التصويت", "الهدف", "التعادل",
+  "الحكم", "الصافرة", "التسلل", "الاحتياط", "المدرب", "الجمهور", "القيلولة", "السهرة",
+  "العزومة", "الضيافة", "المونة", "الغربة", "الجيرة", "العشرة", "النخوة", "الفزعة",
+  "الصلحة", "الجاهة", "الخطوبة", "العزاء", "التهنئة", "العطلة", "الدوام", "الإجازة",
+  "الترقية", "المقابلة", "الخبرة", "الراتب", "التقاعد", "الاجتماع", "التوصية", "الصدأ",
+  "العفن", "الرطوبة", "التبخر", "الاحتكاك", "الصوت", "الضغط", "الحرارة", "المقاومة",
+  "التيار"
 ];
 
 const ROLES = {
@@ -472,15 +474,15 @@ const ROLES = {
   mafia_silencer: { title: "الدخيل كاتم الصوت", icon: "🤐", help: "تختار ليلاً لاعباً لمنعه من الاستجواب التالي فقط." },
   mafia:          { title: "دخيل", icon: "🥷", help: "لا تعرف الكلمة؛ تشارك في الدردشة السرية والتخمين والنقاش." },
   sheikh:         { title: "كبير الدار", icon: "✨", help: "تشارك بردّك في كلمة الباب، وتعتمد الانتقال للتقييم، وتقيّم الردود، وتستفهم ليلاً." },
-  medic:          { title: "المسعف", icon: "✚", help: "تحمي لاعباً كل ليلة من الاغتيال." },
+  medic:          { title: "المسعف", icon: "☾", help: "تحمي لاعباً كل ليلة من الاغتيال." },
   youth:          { title: "الابن البار", icon: "🌱", help: "إذا خرجت تختار لاعباً يخرج معك، وينتقل إليك تحكيم التخمين إن انتهت مهلة كبير الدار وكان حياً." },
   citizen:        { title: "فرد من أهل الدار", icon: "🏠", help: "تعرف الكلمة؛ اكتب ردّك في كلمة الباب." }
 };
 
 const EVENT_ICONS = {
-  win: "🏆", voted_out: "🗳️💀", sniper_hit: "🎯+", medic_save: "✚+",
+  win: "🏆", voted_out: "🗳️💀", sniper_hit: "🎯+", medic_save: "☾+",
   youth_mafia: "🌱+", youth_town: "🌱-", vote_pos: "👍🗳️", vote_neg: "👎🗳️",
-  sheikh_mafia: "✨+", guess_pts: "🎯ن", mafia_lock_unlock: "🔓"
+  sheikh_mafia: "✨+", guess_pts: "✅", mafia_lock_unlock: "🔓"
 };
 
 const ORDINALS = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"];
@@ -528,6 +530,7 @@ function resolveConfirmModal(val) {
 
 function clearGuessInput() { const inp = document.getElementById("guess-inp"); if (inp) inp.value = ""; }
 function isMafiaViewerNow() { return Boolean((mySecret && (mySecret.isHint === true || isMafiaRole(mySecret.role))) || (myCard && isMafiaRole(publicDeck?.[myCard]))); }
+function nextHintCost() { return Object.entries(unlockedHints || {}).some(([k, v]) => k !== "1" && v) ? 4 : 2; }
 function canUnlockHintsNow() { return Boolean(mySecret?.role === "mafia_sniper" && myCard && slots[myCard]?.alive); }
 
 function clearSealLocal(nextDealId = null) {
@@ -584,7 +587,7 @@ async function createRoom() {
     if (!auth.currentUser) await auth.signInAnonymously(); uid = auth.currentUser.uid;
     const maxPlayers = sanitizeCount(document.getElementById("cfg-max").value);
     const mafiaCount = Math.min(maxMafiaFor(maxPlayers), parseInt(document.getElementById("cfg-mafia").value, 10) || 1);
-    const sealJudgeMode = document.getElementById("cfg-seal-mode")?.value === "sheikh" ? "sheikh" : "ai";
+    const sealJudgeMode = document.getElementById("cfg-seal-mode")?.value || "ai";
     const gameMins = Math.min(120, Math.max(1, parseInt(document.getElementById("cfg-mins").value, 10) || 45));
     const speakSecs = Math.min(180, Math.max(10, parseInt(document.getElementById("cfg-secs").value, 10) || 55));
     const voteSecs = Math.min(120, Math.max(10, parseInt(document.getElementById("cfg-vote").value, 10) || 20));
@@ -703,7 +706,7 @@ function attachMafiaChat() {
 
 function canUseMafiaChat() {
   if (!meta || meta.gameEnded || meta.kicked?.[uid] || !mySecret || !isMafiaRole(mySecret.role)) return false;
-  return !!(myCard && slots[myCard]?.alive) || Boolean(meta.postLossMafiaActive && !meta.guessState?.used);
+  return !!(myCard && slots[myCard]?.alive) || Boolean(meta.postLossMafiaActive && meta.guessState?.stage !== "done");
 }
 
 function renderMafiaChatAccess() {
@@ -879,7 +882,7 @@ function showBanner(icon, text, sub = "") {
   ov.classList.add("show"); clearTimeout(bannerHideTimeout); bannerHideTimeout = setTimeout(() => ov.classList.remove("show"), 1800);
 }
 
-function getGuessBonusByNight() { const n = meta?.nightCount || 0; return n === 0 ? 3 : n === 1 ? 2 : n === 2 ? 1 : 0; }
+function getGuessBonusByNight() { const n = meta?.nightCount || 0; return n === 0 ? 2 : n === 1 ? 1 : 0; }
 function updateGuessBtn() {
   const btn = document.getElementById("btn-guess"), gs = meta?.guessState || {};
   btn.classList.toggle("hidden", !Boolean(meta && !meta.gameEnded && !meta.kicked?.[uid] && meta.phase !== "lobby" && !gs.used && !gs.active && mySecret && isMafiaRole(mySecret.role) && ((myCard && slots[myCard]?.alive) || meta.postLossMafiaActive)));
@@ -887,6 +890,9 @@ function updateGuessBtn() {
 
 async function triggerMafiaGuess() {
   if (!meta || meta.gameEnded || meta.kicked?.[uid] || !mySecret || !isMafiaRole(mySecret.role)) return;
+  if (meta.guessState?.used) return toast("استُنفدت فرصة التخمين", "err");
+  if (!(await askCustomConfirm("🎯 محاولة واحدة فقط طوال الجيم", "الفرصة مشتركة لكل الدخلاء وتُحرق فور الاستخدام. التخمين الخاطئ يخصم -1 من كل دخيل ويُعلن للجميع. متأكد؟"))) return;
+  if (!meta || meta.gameEnded) return;
   clearGuessInput();
   const speakMs = (meta.speakSecs || 55) * 1000, now = Date.now();
   let acquired = false;
@@ -919,7 +925,7 @@ async function evaluateGuessWithAi(secretWord, guessText) {
 async function submitGuessWord() {
   const gs = meta?.guessState; if (!gs?.active || gs.stage !== "writing" || gs.byUid !== uid) return;
   const inp = document.getElementById("guess-inp"), val = inp.value.trim(); if (!val) return toast("اكتب التخمين أولاً", "err");
-  const isAiMode = (meta.sealJudgeMode || "ai") === "ai";
+  const isAiMode = meta.sealJudgeMode !== "sheikh";
   await db.ref(`rooms/${roomCode}/meta/guessState`).update({ stage: "judge_sheikh", guessText: val, aiVerdict: null, sheikhVerdict: null, aiFallbackToSheikh: !isAiMode, needsAiEval: isAiMode, aiEvalStarted: false, deadline: Date.now() + (meta.speakSecs || 55) * 1000 });
   inp.value = ""; await sysMsg(`🎯 تم إرسال تخمين مجهول: «${val}» — جاري التحكيم.`);
 }
@@ -928,11 +934,12 @@ async function runHostGuessAiEval(gs) {
   if (!canRunEngine() || !gs?.guessText) return;
   await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiEvalStarted: true, needsAiEval: false });
   const secretWord = judgeWord?.word || "";
-  if ((meta.sealJudgeMode || "ai") !== "ai" || !secretWord) { await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiVerdict: null, aiFallbackToSheikh: true }); return; }
+  if (meta.sealJudgeMode === "sheikh" || !secretWord) { await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiVerdict: null, aiFallbackToSheikh: true }); return; }
   try {
     const ok = await evaluateGuessWithAi(secretWord, gs.guessText);
     await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiVerdict: ok, aiFallbackToSheikh: false });
     await sysMsg(`🤖 تقييم AI للتخمين المجهول «${gs.guessText}»: ${ok ? "صحيح ✅" : "خاطئ ❌"} (بانتظار اعتماد كبير الدار).`);
+    if (meta.sealJudgeMode === "auto") await applyGuessJudgmentOnHost({ isCorrect: ok, isPostLoss: Boolean(gs.isPostLoss), guessText: gs.guessText, aiStatus: ok ? "صحيح ✅" : "خاطئ ❌", at: Date.now() });
   } catch (_) {
     await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiVerdict: null, aiFallbackToSheikh: true });
     await sysMsg("⚠️ تعذّر التقييم الآلي للتخمين — انتقل الحكم تلقائياً إلى كبير الدار.");
@@ -940,7 +947,7 @@ async function runHostGuessAiEval(gs) {
 }
 
 function isYouthAlive() { return Object.entries(publicDeck || {}).some(([c, role]) => role === "youth" && slots[c]?.uid && slots[c].alive && !meta?.kicked?.[slots[c].uid]); }
-function canJudgeGuessNow() { const gs = meta?.guessState; if (!gs?.active || meta?.gameEnded) return false; return (gs.stage === "judge_sheikh" && mySecret?.role === "sheikh") || (gs.stage === "judge_youth" && mySecret?.role === "youth"); }
+function canJudgeGuessNow() { const gs = meta?.guessState; if (!gs?.active || meta?.gameEnded || (meta.sealJudgeMode === "auto" && !gs.aiFallbackToSheikh)) return false; return (gs.stage === "judge_sheikh" && mySecret?.role === "sheikh") || (gs.stage === "judge_youth" && mySecret?.role === "youth"); }
 
 async function grantMafiaGuessPointsOnly(bonus) {
   if (!canRunEngine() || !bonus) return;
@@ -969,6 +976,11 @@ async function applyGuessJudgmentOnHost(sig) {
   clearGuessInput();
   await metaUpdate({ postLossMafiaActive: isPostLoss ? false : Boolean(meta.postLossMafiaActive), postLossEndTime: 0, phaseEndTime: shouldEndNow ? 0 : meta.phaseEndTime, speakerEndTime: shouldEndNow ? 0 : meta.speakerEndTime, gameEndTime: shouldEndNow ? 0 : meta.gameEndTime, guessJudgeSignal: null, guessState: meta.guessState ? { ...meta.guessState, active: false, needsAiEval: false, stage: "done", sheikhVerdict: isCorrect, verdict: isCorrect ? "correct" : "wrong", judgedAt: null } : null });
   await sysMsg(`⚖️ قرار كبير الدار النهائي على التخمين «${guessText}»: ${isCorrect ? "صحيح ✅" : "خاطئ ❌"} (قرار AI كان: ${aiStatus}).`);
+  if (!isCorrect) {
+    await grantMafiaGuessPointsOnly(-1);
+    await sysMsg("🚫 فشل تخمين الدخلاء واستُنفدت فرصة التخمين الوحيدة (-1 لكل دخيل).");
+    await metaUpdate({ banner: { id: Date.now(), icon: "🚫", text: "تخمين خاطئ!", sub: "استنفد الدخلاء فرصة التخمين الوحيدة" } });
+  }
   if (isPostLoss) {
     if (isCorrect) await grantMafiaGuessPointsOnly(bonus);
     await endGame("town", "🏆", "فاز أهل الدار!", isCorrect ? `🎯 تخمين الدخلاء صحيح بعد إقصاء آخر دخيل — نقاط التخمين فقط (+${bonus}) وفاز أهل الدار!` : "❌ تخمين الدخلاء خاطئ بعد إقصاء آخر دخيل — فاز أهل الدار!", 0, { lockedWinner: "town", forceFinalize: true });
@@ -1001,7 +1013,7 @@ function renderGuessPanel() {
   }
   const desc = document.getElementById("guess-desc");
   if (!gs.active) desc.textContent = "تم اعتماد قرار كبير الدار النهائي على التخمين.";
-  else if (gs.stage === "writing") desc.textContent = gs.byUid === uid ? "اكتب تخمينك للكلمة السرية الآن قبل انتهاء الوقت!" : "أحد أعضاء الدخلاء يكتب التخمين الآن...";
+  else if (gs.stage === "writing") desc.textContent = gs.byUid === uid && gs.isPostLoss ? "🚨 أنت آخر دخيل خرج: أرسل تخمينك الآن!" : gs.byUid === uid ? "اكتب تخمينك للكلمة السرية الآن قبل انتهاء الوقت!" : "أحد أعضاء الدخلاء يكتب التخمين الآن...";
   else if (gs.stage === "judge_sheikh") desc.textContent = mySecret?.role === "sheikh" ? "يا كبير الدار: راجع قرار AI واعتمد قرارك النهائي." : "بانتظار اعتماد كبير الدار النهائي للتخمين.";
   else desc.textContent = mySecret?.role === "youth" ? "انتهت مهلة كبير الدار — أيها الابن البار احكم على التخمين فوراً!" : "انتهت مهلة كبير الدار — انتقل التحكيم إلى الابن البار.";
 }
@@ -1020,7 +1032,7 @@ function formatNightStatusItems(ns) {
   const alive = getAliveNightRoles(), items = [];
   if (alive.sniper || ns.sniperTarget) items.push(`🎯 القناص: ${ns.sniperTarget ? "قام بالاختيار" : "لم يختر بعد"}`);
   if (alive.silencer || ns.silencerTarget) items.push(`🤐 كاتم الصوت: ${ns.silencerTarget ? "قام بالإسكات" : "لم يُسكت بعد"}`);
-  if (alive.medic || ns.medicChoice) items.push(`✚ المسعف: ${ns.medicChoice ? "قام بالإسعاف" : "لم يُسعف بعد"}`);
+  if (alive.medic || ns.medicChoice) items.push(`☾ المسعف: ${ns.medicChoice ? "قام بالإسعاف" : "لم يُسعف بعد"}`);
   if (alive.sheikh || ns.sheikhDone) items.push(`✨ كبير الدار: ${ns.sheikhDone ? "استعلم" : "لم يستعلم بعد"}`);
   return items;
 }
@@ -1437,7 +1449,7 @@ async function startSealJudge() {
   if (missingWriters.length) await sysMsg(`💀 تم إقصاء أهل الدار الذين لم يكتبوا ردهم في كلمة الباب: ${missingWriters.join("، ")}.`);
   if (await checkWinner()) return;
 
-  const isAiMode = (meta.sealJudgeMode || "ai") === "ai";
+  const isAiMode = meta.sealJudgeMode !== "sheikh";
   const wordSnap = await db.ref(`rooms/${roomCode}/secrets/_word/word`).once("value").catch(() => null);
   const secretWord = wordSnap?.val() || judgeWord?.word || "";
   let aiSucceeded = false;
@@ -1476,14 +1488,14 @@ async function startSealJudge() {
     }
   }
 
-  await metaUpdate({ phase: "sealjudge", phaseEndTime: 0, sealEvalSignal: null, sealAiFallback: isAiMode ? !aiSucceeded : false, banner: { id: Date.now(), icon: "✨", text: "تقييم كبير الدار", sub: (isAiMode && aiSucceeded) ? "مراجعة الردود غير المرتبطة والاعتماد" : "بانتظار تقييم كبير الدار واعتماده" } });
+  await metaUpdate({ phase: "sealjudge", phaseEndTime: 0, sealAiFallback: isAiMode ? !aiSucceeded : false, sealEvalSignal: meta.sealJudgeMode === "auto" && aiSucceeded ? { byUid: uid, at: Date.now() } : null, banner: { id: Date.now(), icon: "✨", text: "تقييم كبير الدار", sub: (isAiMode && aiSucceeded) ? "مراجعة الردود غير المرتبطة والاعتماد" : "بانتظار تقييم كبير الدار واعتماده" } });
 }
 
 async function judgeSeal(c, ok) {
   const sheikhNow = isSheikh || mySecret?.role === "sheikh";
   if (meta?.phase !== "sealjudge") return toast("التقييم متاح في مرحلة التقييم فقط", "err");
   if (!sheikhNow) return toast("التقييم لكبير الدار فقط", "err");
-  const isAiMode = (meta.sealJudgeMode || "ai") === "ai" && !meta.sealAiFallback;
+  const isAiMode = meta.sealJudgeMode !== "sheikh" && !meta.sealAiFallback;
   if (isAiMode && sealData[c]?.ok === true) return toast("لا يمكن تغيير قرار AI للردود المرتبطة — تدخل كبير الدار للغير مرتبط فقط", "err");
   try {
     await db.ref(`rooms/${roomCode}/seal/_dealId`).set(meta.dealId);
@@ -1522,6 +1534,8 @@ async function applyMafiaHintPenaltyOnHost(dealId, hintIndex, clientTargets = []
   if (lastHandledHintSignalKey === key) return;
   lastHandledHintSignalKey = key;
 
+  const costSnap = await db.ref(`rooms/${roomCode}/unlockedHints/${hintIndex}`).once("value").catch(() => null);
+  const cost = Number(costSnap?.val()) || 2;
   const deck = origDeck || publicDeck || {};
   const fromDeck = Object.entries(slots)
     .filter(([c, s]) => s?.uid && isMafiaRole(deck[c]))
@@ -1536,7 +1550,7 @@ async function applyMafiaHintPenaltyOnHost(dealId, hintIndex, clientTargets = []
     const evRef = db.ref(`rooms/${roomCode}/playerEvents/${t.uid}/${key}`);
     const tx = await evRef.transaction(curr => curr ? curr : {
       type: "mafia_lock_unlock",
-      delta: -1,
+      delta: -cost,
       hintIndex,
       dealId,
       at: Date.now()
@@ -1544,16 +1558,16 @@ async function applyMafiaHintPenaltyOnHost(dealId, hintIndex, clientTargets = []
 
     if (tx?.committed) {
       const mt = ensureMatchTracker(t.uid, t.card, deck[t.card] || "mafia");
-      if (mt) { mt.hintUnlocks = (mt.hintUnlocks || 0) + 1; mt.points = (mt.points || 0) - 1; }
-      matchScores[t.uid] = (matchScores[t.uid] || 0) - 1;
-      await addScore(t.uid, -1);
+      if (mt) { mt.hintUnlocks = (mt.hintUnlocks || 0) + 1; mt.points = (mt.points || 0) - cost; }
+      matchScores[t.uid] = (matchScores[t.uid] || 0) - cost;
+      await addScore(t.uid, -cost);
       await db.ref(`rooms/${roomCode}/stats/${t.uid}`).transaction(curr => {
         const st = curr || emptyStat(t.name, t.card);
         return {
           ...st,
           name: t.name || st.name || "",
           hintUnlocks: (st.hintUnlocks || 0) + 1,
-          totalPoints: (st.totalPoints || 0) - 1
+          totalPoints: (st.totalPoints || 0) - cost
         };
       }).catch(() => {});
     }
@@ -1565,14 +1579,15 @@ async function unlockHintForMafia(hintIndex) {
   const dealId = meta?.dealId || mySecret?.dealId;
   if (!dealId) return toast("لا توجد جولة نشطة", "err");
 
+  const cost = nextHintCost();
   const okConfirm = await askCustomConfirm(
     "⛓️🔒 تأكيد كشف التلميح",
-    `هل تريد فتح التلميح رقم ${hintIndex} لجميع أعضاء الدخلاء؟ سيتم خصم نقطة (-1) لكل عضو دخيل في هذا الجيم.`
+    `هل تريد فتح التلميح رقم ${hintIndex} لجميع أعضاء الدخلاء؟ سيتم خصم (-${cost}) لكل عضو دخيل في هذا الجيم.`
   );
   if (!okConfirm) return;
 
   const lockKey = `${dealId}_${hintIndex}`;
-  const res = await db.ref(`rooms/${roomCode}/unlockedHints/${hintIndex}`).transaction(curr => curr ? curr : true).catch(() => null);
+  const res = await db.ref(`rooms/${roomCode}/unlockedHints/${hintIndex}`).transaction(curr => curr ? curr : cost).catch(() => null);
   if (!res?.committed) return toast("هذا التلميح مكشوف بالفعل", "ok");
 
   const mafiaUidSet = new Set(Object.keys(mySecret?.mafiaUids || {}).filter(Boolean));
@@ -1594,17 +1609,17 @@ async function unlockHintForMafia(hintIndex) {
     }).catch(() => {});
     await db.ref(`rooms/${roomCode}/playerEvents/${uid}/${lockKey}`).transaction(curr => curr || {
       type: "mafia_lock_unlock",
-      delta: -1,
+      delta: -cost,
       hintIndex,
       dealId,
       at: Date.now()
     }).catch(() => {});
-    matchScores[uid] = (matchScores[uid] || 0) - 1;
+    matchScores[uid] = (matchScores[uid] || 0) - cost;
     renderMyHud();
   }
 
-  await sysMsg(`🔓 كشف الدخيل القناص التلميح رقم ${hintIndex} لجميع أعضاء الدخلاء (خصم -1 لكل عضو).`);
-  toast(`تم كشف التلميح ${hintIndex} وخصم -1 لكل دخيل`, "ok");
+  await sysMsg(`🔓 كشف الدخيل القناص التلميح رقم ${hintIndex} لجميع أعضاء الدخلاء (خصم -${cost} لكل دخيل).`);
+  toast(`تم كشف التلميح ${hintIndex} وخصم -${cost} لكل دخيل`, "ok");
 }
 
 function renderSeal() {
@@ -1617,7 +1632,7 @@ function renderSeal() {
 
   board.classList.remove("hidden");
   const roleNow = mySecret?.role, sheikhNow = isSheikh || roleNow === "sheikh", isMafiaViewer = isMafiaViewerNow();
-  const isAiMode = (meta.sealJudgeMode || "ai") === "ai" && !meta.sealAiFallback;
+  const isAiMode = meta.sealJudgeMode !== "sheikh" && !meta.sealAiFallback;
   const queueNums = toArr(meta.sealQueue).map(x => parseInt(x, 10));
   const inSealQueue = queueNums.includes(Number(myCard)) || (roleNow === "sheikh" && meta.phase === "seal");
   writeBox.classList.toggle("hidden", !(meta.phase === "seal" && myCard && slots[myCard]?.alive && roleNow && SEAL_WRITER_ROLES.includes(roleNow) && inSealQueue));
@@ -1653,7 +1668,7 @@ function renderSeal() {
     let hintContent = e?.text ? esc(e.text) : "<i>لم يصل رد</i>";
     if (isMafiaViewer && !isUnlockedForMafia) {
       const canOpen = canUnlockHintsNow();
-      hintContent = `<div class="chain-lock-box"><span>⛓️🔒 مقفل — تلميح ${hintIdx}</span>${canOpen ? `<button type="button" class="chain-lock-btn" onclick="unlockHintForMafia(${hintIdx})">🔓 فتح</button>` : `<span style="font-size:0.72rem; color:var(--muted);">للقناص</span>`}</div>`;
+      hintContent = `<div class="chain-lock-box"><span>⛓️🔒 مقفل — تلميح ${hintIdx}</span>${canOpen ? `<button type="button" class="chain-lock-btn" onclick="unlockHintForMafia(${hintIdx})">🔓 فتح (-${nextHintCost()})</button>` : `<span style="font-size:0.72rem; color:var(--muted);">للقناص</span>`}</div>`;
     }
 
     let btns = "";
@@ -1997,16 +2012,18 @@ async function transferSniperIfNeeded(deadCard) {
 
 async function killCard(num, reason, cause, hideIdentity = false) {
   const role = publicDeck?.[num] || "citizen";
+  if (isMafiaRole(role)) lastMafiaOut = slots[num]?.uid || lastMafiaOut;
   await db.ref(`rooms/${roomCode}/slots/${num}`).update({ alive: false, revealedRole: role });
   if (cause) await logFlag(cause, num);
   if (hideIdentity) await sysMsg(`💀 خرج لاعب من كلمة الباب — ${reason}.`);
   else await sysMsg(`💀 خرج ${slots[num]?.name} (#${num}) — ${reason} (الدور: ${ROLES[role]?.title || role}).`);
   if (canRunEngine() && role === "mafia_sniper") await transferSniperIfNeeded(num);
 }
+let lastMafiaOut = null;
 const logFlag = (flag, c) => db.ref(`rooms/${roomCode}/secrets/_log/${flag}/${c}`).set(true).catch(() => {});
 
 async function checkWinner() {
-  if (meta?.gameEnded) return true;
+  if (meta?.gameEnded || meta?.postLossMafiaActive) return true;
   const deck = publicDeck || {};
   if (!Object.keys(deck).length) return false;
   const origMafia = Math.max(1, Object.values(deck).filter(isMafiaRole).length);
@@ -2015,7 +2032,7 @@ async function checkWinner() {
   if (mafiaAlive === 0) {
     if (!meta.guessState?.used) {
       const speakMs = (meta.speakSecs || 55) * 1000;
-      await metaUpdate({ phase: "game_over", winnerTeam: "town", activeSpeakerUid: null, speakerEndTime: 0, phaseEndTime: 0, interrogation: null, postLossMafiaActive: true, postLossEndTime: Date.now() + speakMs, gameEndTime: 0, banner: { id: Date.now(), icon: "🏆", text: "فاز أهل الدار!", sub: "فرصة للدخلاء للحصول على نقاط التخمين فقط" } });
+      await metaUpdate({ phase: "game_over", winnerTeam: "town", activeSpeakerUid: null, speakerEndTime: 0, phaseEndTime: 0, interrogation: null, postLossMafiaActive: true, postLossEndTime: 0, guessState: { used: true, active: true, stage: "writing", isPostLoss: true, byUid: lastMafiaOut || Object.entries(deck).filter(([, r]) => isMafiaRole(r)).map(([c]) => slots[c]?.uid).find(Boolean) || null, deadline: Date.now() + speakMs, guessText: "" }, gameEndTime: 0, banner: { id: Date.now(), icon: "🏆", text: "فاز أهل الدار!", sub: "فرصة للدخلاء للحصول على نقاط التخمين فقط" } });
       await sysMsg(`🏆 تم إقصاء آخر أعضاء الدخلاء — فاز أهل الدار! وفُتحت فرصة للدخلاء لمدة ${Math.round(speakMs / 1000)} ثانية للحصول على نقاط التخمين فقط.`);
       return true;
     }
@@ -2033,13 +2050,14 @@ async function endGame(winnerTeam, icon, text, sysText, mafiaBonus = 0, opts = {
   finalizedRoundKey = roundKey;
 
   const deck = origDeck || publicDeck || {}, revealedRoles = [];
+  const hints = (await db.ref(`rooms/${roomCode}/seal`).once("value").catch(() => null))?.val() || {};
   for (const [c, s] of Object.entries(slots)) {
     if (!s?.uid) continue;
     const role = deck[c] || "citizen", isMaf = isMafiaRole(role);
     const won = opts.skipWinBonus ? (finalWinner === "town" && !isMaf) : ((finalWinner === "mafia" && isMaf) || (finalWinner === "town" && !isMaf));
     const guessDelta = isMaf ? mafiaBonus : 0, winDelta = opts.skipWinBonus ? 0 : (won ? 5 : 0);
     try { if (won && !opts.skipWinBonus) await recordEvent(s.uid, "wins", winDelta, 0, "win"); if (guessDelta) await recordEvent(s.uid, null, guessDelta, guessDelta, "guess_pts"); } catch (_) {}
-    revealedRoles.push({ card: parseInt(c, 10), uid: s.uid, name: s.name, role, roleTitle: ROLES[role]?.title || role, icon: ROLES[role]?.icon || "🎭" });
+    revealedRoles.push({ hint: !isMaf && hints[c]?.text ? String(hints[c].text) : "-", card: parseInt(c, 10), uid: s.uid, name: s.name, role, roleTitle: ROLES[role]?.title || role, icon: ROLES[role]?.icon || "🎭" });
   }
 
   const scSnap = await db.ref(`rooms/${roomCode}/scores`).once("value").catch(() => null), sc = scSnap?.val() || scores || {};
@@ -2083,7 +2101,7 @@ function openNightModal() {
   const fill = (allowSelf, fn) => { for (const [k, s] of Object.entries(slots)) { const c = parseInt(k, 10); if (!s?.uid || !s.alive || (!allowSelf && c === myCard)) continue; const b = document.createElement("button"); b.className = "btn btn-outline"; b.textContent = `#${c} - ${s.name}`; b.onclick = () => fn(c); list.appendChild(b); } };
   if (mySecret.role === "mafia_sniper" && !ns.sniperTarget) { document.getElementById("act-title").textContent = "🎯 اغتيال"; fill(false, async c => { if (Number(ns.silencerTarget) === c) return toast("مختار من الدخلاء", "err"); await db.ref(`rooms/${roomCode}/meta/nightState/sniperTarget`).set(c); closeModal("action-modal"); }); }
   else if (mySecret.role === "mafia_silencer" && !ns.silencerTarget) { document.getElementById("act-title").textContent = "🤐 إسكات (الاستجواب التالي فقط)"; fill(true, async c => { if (Number(ns.sniperTarget) === c) return toast("مختار من الدخلاء", "err"); await db.ref(`rooms/${roomCode}/meta/nightState/silencerTarget`).set(c); closeModal("action-modal"); }); }
-  else if (mySecret.role === "medic" && !ns.medicChoice) { document.getElementById("act-title").textContent = "✚ إسعاف"; fill(true, async c => { await db.ref(`rooms/${roomCode}/meta/nightState/medicChoice`).set(c); closeModal("action-modal"); }); }
+  else if (mySecret.role === "medic" && !ns.medicChoice) { document.getElementById("act-title").textContent = "☾ إسعاف"; fill(true, async c => { await db.ref(`rooms/${roomCode}/meta/nightState/medicChoice`).set(c); closeModal("action-modal"); }); }
   else if (mySecret.role === "sheikh" && !ns.sheikhDone) { document.getElementById("act-title").textContent = "✨ استفهام"; fill(false, async c => { const foundMafia = !!mySecret.mafiaCards?.[c], seenBefore = foundMafia && !!mySecret.foundMafia?.[c]; if (foundMafia && !seenBefore) await db.ref(`rooms/${roomCode}/secrets/${uid}/foundMafia/${c}`).set(true); await db.ref(`rooms/${roomCode}/meta/nightState/sheikhDone`).set(true); if (foundMafia && !seenBefore) await db.ref(`rooms/${roomCode}/meta/nightState/sheikhFoundMafiaBy`).set(uid); toast(`#${c}: ${foundMafia ? (seenBefore ? "دخيل 🥷 (سبق كشفه، بدون نقاط)" : "دخيل 🥷 (+2 لكبير الدار)") : "من أهل الدار 🛡️"}`, "ok", 5000); closeModal("action-modal"); }); }
   showModal("action-modal");
 }
@@ -2106,17 +2124,18 @@ function syncSummary() { const btn = document.getElementById("btn-summary"); if 
 function renderSummaryRows(rows, mode = "match") {
   return rows.map(r => {
     const pts = mode === "match" ? (r.points ?? 0) : (r.totalPoints ?? 0);
-    return `<tr><td>${esc(r.name)}</td><td><b>${pts}</b></td><td>${r.wins ?? 0}</td><td>${r.votedOut ?? 0}</td><td>${r.sniperHits ?? 0}</td><td>${r.medicSaves ?? 0}</td><td>${r.youthMafia ?? 0}</td><td>${r.youthTown ?? 0}</td><td>${r.votePos ?? 0}</td><td>${r.voteNeg ?? 0}</td><td>${r.sheikhMafia ?? 0}</td><td>${r.guessPts ?? 0}</td><td>${r.hintUnlocks ?? 0}</td></tr>`;
+    return `<tr><td>${esc(r.name)}</td><td><b>${pts}</b></td><td>${r.wins ?? 0}</td><td>${r.votedOut ?? 0}</td><td>${r.sniperHits ?? 0}</td><td>${r.medicSaves ?? 0}</td><td dir="ltr">${3 * ((r.youthMafia ?? 0) - (r.youthTown ?? 0))}</td><td dir="ltr">${2 * ((r.votePos ?? 0) - (r.voteNeg ?? 0))}</td><td>${r.sheikhMafia ?? 0}</td><td>${r.guessPts ?? 0}</td><td>${r.hintUnlocks ?? 0}</td></tr>`;
   }).join("");
 }
 
 function showSummary() {
   const s = meta?.summary; if (!s) return;
   const roundNum = s.roundNum || meta?.currentRoundNum || meta?.roomRounds || 1;
-  document.getElementById("sum-round-title").textContent = `الجولة رقم (${roundNum}) — نقاط الجيم الحالي`;
-  document.getElementById("sum-total-title").textContent = `الجولة رقم (${roundNum}) — جدول النقاط التراكمي`;
+  document.getElementById("sum-round-title").textContent = "نقاط الجيم الحالي";
+  document.getElementById("sum-total-title").textContent = "نقاط الجيم التراكمي";
   document.getElementById("sum-result").textContent = s.result || ""; document.getElementById("sum-word").textContent = s.word || "—";
-  document.getElementById("sum-roles").innerHTML = toArr(s.roles).map(r => `<span class="voter-pill">${r.icon} ${esc(r.name)} (#${r.card}): ${esc(r.roleTitle)}</span>`).join("");
+  document.getElementById("sum-head").textContent = `الجولة رقم (${roundNum})`;
+  document.getElementById("sum-roles").innerHTML = toArr(s.roles).map(r => `<tr><td>${r.card}</td><td>${esc(r.name)}</td><td>${r.icon} ${esc(r.roleTitle)}</td><td style="white-space:normal; min-width:130px;">${esc(r.hint || "-")}</td></tr>`).join("");
   document.getElementById("sum-body").innerHTML = renderSummaryRows(toArr(s.rows), "match");
   const totals = toArr(s.totals).sort((a, b) => (b.totalPoints ?? 0) - (a.totalPoints ?? 0));
   document.getElementById("sum-total-body").innerHTML = renderSummaryRows(totals, "total");
@@ -2307,6 +2326,25 @@ muteBtn.style.cssText = "position:fixed; left:10px; bottom:10px; z-index:7000; b
 muteBtn.textContent = muted ? "🔇" : "🔊";
 muteBtn.onclick = () => { muted = !muted; if (master) master.gain.value = muted ? 0 : 1; if (muted) window.speechSynthesis?.cancel(); muteBtn.textContent = muted ? "🔇" : "🔊"; try { localStorage.setItem("zmute", muted ? "1" : "0"); } catch (e) {} };
 document.body.appendChild(muteBtn);
+
+// شاشة التخمين الكبيرة وإنذار الطوارئ
+let wasGuessing = false, guessShowUntil = 0;
+SFX.alarm = () => { seq(8, k => tone(k % 2 ? 620 : 980, 0.3, { at: k * 0.3, type: "square", vol: 0.25 })); return 2.4; };
+setInterval(() => {
+  if (!meta) return;
+  const on = Boolean(meta.guessState?.active), panel = document.getElementById("guess-panel");
+  if (on && !wasGuessing) play("alarm");
+  if (!on && wasGuessing) guessShowUntil = Date.now() + 7000;
+  wasGuessing = on;
+  panel.classList.toggle("guess-full", on || Date.now() < guessShowUntil);
+  // إرسال المسودة تلقائياً قبل انتهاء الوقت
+  const inp = document.getElementById("chat-inp"), ig = meta.interrogation;
+  let end = 0;
+  if (meta.phase === "discussion" && meta.activeSpeakerUid === uid) end = meta.speakerEndTime;
+  else if (meta.phase === "interrogation" && ig && ((ig.step === "question" && ig.askerUid === uid && ig.answererUid) || (ig.step === "answer" && ig.answererUid === uid))) end = ig.endTime;
+  const left = end - Date.now(), draft = inp.value.trim();
+  if (end && !on && draft && left > 0 && left < 900) { inp.value = ""; sendMsgText(draft, true); }
+}, 200);
 </script>
 </body>
 </html>
