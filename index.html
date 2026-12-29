@@ -1766,7 +1766,12 @@ async function startVoting() {
 async function finishInitialVote() {
   const v = meta.votes || {}; await metaUpdate({ lastVotes: v }); const top = getTopCards(v);
   if (!top.length) { await sysMsg("🗳️ انتهى التصويت الأولي دون إقصاء."); return startNight(); }
-  if (top.length === 1) { await sysMsg(`🗳️ انتهى التصويت الأولي — صاحب أعلى أصوات هو #${top[0]} (${slots[top[0]]?.name || ""}) وتم إقصاؤه دون مقصلة.`); return resolveExits(top, v); }
+  if (top.length === 1) {
+    await sysMsg(`🗳️ انتهى التصويت الأولي — صاحب أعلى أصوات هو #${top[0]} (${slots[top[0]]?.name || ""}) وتم إقصاؤه دون مقصلة.`);
+    await resolveExits(top, v);
+    if (!meta.gameEnded && meta.phase !== "revenge" && !(await checkWinner())) await startNight();
+    return;
+  }
   await sysMsg(`🪓 تعادل في أعلى الأصوات بين: ${top.map(c => `#${c} (${slots[c]?.name || ""})`).join("، ")} — انتقال إلى تصويت المقصلة.`);
   await metaUpdate({ phase: "guillotine", activeSpeakerUid: null, speakerEndTime: 0, interrogation: null, candidates: Object.fromEntries(top.map(c => [c, true])), votes: null, phaseEndTime: Date.now() + (meta.voteSecs || 20) * 1000, banner: { id: Date.now(), icon: "🪓", text: "تصويت المقصلة", sub: "التصويت اختياري ولا يُسمح بالحديث" } });
 }
