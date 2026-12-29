@@ -183,23 +183,62 @@
 
 <div id="rules-modal" class="modal">
   <div class="card-box rules-body" style="width:100%; max-width:440px; border:2px solid var(--gold); margin:0; max-height:90vh; overflow-y:auto;">
-    <p style="text-align:center;">🌙
-📖 تعليمات في بيتنا دخيل
-الهدف: لعبة جماعية حول كلمة سرية يعرفها أهل الدار وتُخفى عن الدخلاء.
+    <p>🏠 في بيتنا دخيل | Someone Inside
 
-🎭 الأدوار
-كبير الدار ✨: يعرف الكلمة، يشارك بردّك في «كلمة الباب»، يقيّم ردود أهل الدار، يستفهم ليلاً لكشف الدخلاء (+2)، ويعتمد قرار التخمين النهائي أولاً.
-الابن البار 🌱: يعرف الكلمة، يشارك في «كلمة الباب»، وإذا خرج يختار مرافقاً (±3)، وينتقل إليه تحكيم التخمين إن انتهت مهلة كبير الدار وكان حياً.
-المسعف ☾: يعرف الكلمة، يشارك في «كلمة الباب»، ويحمي لاعباً كل ليلة (+3).
-فرد من أهل الدار 🏠: يعرف الكلمة، يشارك بردّك في «كلمة الباب».
-دخيل قناص 🎯 / كاتم الصوت 🤐 / دخيل عادي 🥷: لا يعرفون الكلمة، يشاركون في الدردشة السرية والتخمين.
+💡 الفكرة
+أهل الدار بيعرفوا كلمة سر، والدخلاء لأ. أهل الدار بيكشفوا الدخلاء بالاستنتاج، والدخلاء بيحاولوا يعرفوا الكلمة.
+👥 من 4 إلى 20 لاعب
 
-تسلسل الجولة: كلمة الباب ✋ ← تقييم أهل الدار ✨ ← نقاش 💬 ← تصويت/مقصلة 🗳️/🪓 ← ليل 🌙 ← استجواب 🎤.
+🎭 أهل الدار (بيعرفوا الكلمة)
+✨ كبير الدار: بيقيّم كلمة الباب، بيستعلم عن لاعب كل ليلة، وإذا سمح له المضيف بيقيّم كلمة الباب والتخمين.
+🌱 الابن البار: إذا طلع بالتصويت أو القنص بياخد لاعب معه.
+☾ المسعف: بيحمي لاعب كل ليلة (حتى نفسه)
+🏠 فرد من أهل الدار: بيلمّح وبيستنتج وبيصوّت
 
-🚫 ممنوع خلال اللعب: الاتهام، أو الدفاع عن النفس، أو التصريح بالدور. ارتكاب هذه المخالفات قد يعرّضك للإنذار أو الطرد من قِبل المضيف.
+🥷 الدخلاء (ما بيعرفوا الكلمة، ولهم دردشة سرية)
+🎯 القناص: بيقنص لاعب كل ليلة وبيكشف التلميحات
+🤐 كاتم الصوت: بيمنع لاعب من الاستجواب التالي
+🥷 دخيل عادي: بيتشاور وبيصوّت وبيخمّن
+• إذا طلع القناص بتنتقل قدرته لكاتم الصوت (وبيخسر الكتم)، وبعده للعادي
 
-🔓 التلميحات: الأول مجاني، والثاني -2، والثالث وما بعده -4 من كل دخيل.
-🎯 التخمين: فرصة واحدة. مكافأة الصحيح +2 قبل الليل الأول، +1 قبل الثاني، ثم 0. الخاطئ -1.</p>
+🔄 جولات الجيم
+1. ✋ كلمة الباب: كل واحد من أهل الدار بيكتب تلميح. اللي ما بيكتب، أو تلميحه مكرر أو ما إله علاقة، بيطلع
+2. 💬 نقاش بالدور
+3. 🗳️ تصويت، وإذا تعادلوا 🪓 مقصلة
+4. 🌙 الليل
+5. 🎤 استجواب، وبعده تصويت
+وبتتكرر 3 و4 و5 لحد ما حدا يفوز
+
+🔓 تلميحات الدخلاء
+أول تلميح مكشوف إلهم، والباقي مقفل. القناص بيقدر يفتح تلميحات إضافية، فتح التلميح الأول بيخصم 2 من كل دخيل، وفتح التلميحات بعد هيك بيخصم 4 من كل دخيل. بتنتقل قدرة فتح التلميح بعد خروج القناص.
+
+🎯 التخمين (فرصة وحدة بالجيم لكل الدخلاء)
+• قبل الليل الأول: +2
+• قبل الليل الثاني: +1
+التخمين الصح واللعبة شغالة بيفوّز الدخلاء. والغلط واللعبة شغالة بيضيّع الفرصة وبيخصم نقطة.
+كبير الدار بيحكم، وإذا تأخر الابن البار. وإذا تأخر الابن البار كمان، المسعف وهكذا، وإذا ما حدا قيّم بتنحسب صح. طبعاً هذا إذا وضع AI الكامل مش مفعّل.
+
+🏆 أهل الدار بيفوزوا
+إذا طلعوا كل الدخلاء. وبعدها للدخلاء تخمين أخير للنقاط بس.
+
+🥷 الدخلاء بيفوزوا
+• إذا خمّنوا الكلمة صح
+• أو صار عدد أهل الدار الأحياء يساوي عدد الدخلاء الأصلي أو أقل
+• أو خلص وقت الجيم
+
+⭐ النقاط
+• الفوز: +5 لكل لاعب بالفريق
+• من أهل الدار صوّت على دخيل وطلّعه: +2
+• من أهل الدار صوّت على واحد منهم وطلّعه: -2
+• دخيل ساهم بإخراج واحد من أهل الدار: +2
+• قنص ناجح: +3
+• إسعاف ناجح: +3
+• الابن البار أخد معه دخيل: +3، أو واحد من أهله: -3
+• كبير الدار كشف دخيل: +2 (مرة لكل دخيل)
+• فتح تلميح: -2 على كل دخيل إذا كان الأول، وبعد هيك -4
+• التخمين: من -1 إلى +2
+
+🚫 ممنوع الاتهام أو الدفاع عن النفس أو الحلفان أو التصريح بالدور أو الادعاء بذلك. ارتكاب هذه المخالفات قد يعرّضك للإنذار أو الطرد من قِبل المضيف. (إنذاران = طرد)</p>
     <button type="button" class="btn btn-gold mt-8" onclick="closeModal('rules-modal')">إغلاق التعليمات</button>
   </div>
 </div>
@@ -245,7 +284,7 @@
       <table class="sum-table">
         <thead>
           <tr>
-            <th>الاسم</th><th>⭐</th><th>🏆</th><th>🗳️💀</th><th>🎯+</th><th>☾+</th><th>🌱</th><th>🗳️</th><th>✨+</th><th>✅</th><th>🔓</th>
+            <th>الاسم</th><th>⭐</th><th>🏆</th><th>🎯+</th><th>☾+</th><th>🌱</th><th>🗳️</th><th>✨+</th><th>✅</th><th>🔓</th>
           </tr>
         </thead>
         <tbody id="sum-body"></tbody>
@@ -257,14 +296,14 @@
       <table class="sum-table">
         <thead>
           <tr>
-            <th>الاسم</th><th>⭐</th><th>🏆</th><th>🗳️💀</th><th>🎯+</th><th>☾+</th><th>🌱</th><th>🗳️</th><th>✨+</th><th>✅</th><th>🔓</th>
+            <th>الاسم</th><th>⭐</th><th>🏆</th><th>🎯+</th><th>☾+</th><th>🌱</th><th>🗳️</th><th>✨+</th><th>✅</th><th>🔓</th>
           </tr>
         </thead>
         <tbody id="sum-total-body"></tbody>
       </table>
     </div>
 
-    <div class="legend-box"><b>معاني الرموز:</b><br>⭐ النقاط · 🏆 مرات الفوز · 🗳️💀 خروج بالتصويت · 🎯+ قنص ناجح · ☾+ إسعاف ناجح · 🌱 ‎+/-3 اختيار رفيق الابن البار · 🗳️ ‎+/-2 قرار التصويت · ✨+ كشف كبير الدار لدخيل · ✅ نقاط التخمين · 🔓 كشف تلميح.</div>
+    <div class="legend-box"><b>معاني الرموز:</b><br>⭐ النقاط · 🏆 مرات الفوز · 🎯+ قنص ناجح · ☾+ إسعاف ناجح · 🌱 ‎+/-3 اختيار رفيق الابن البار · 🗳️ ‎+/-2 قرار التصويت · ✨+ كشف كبير الدار لدخيل · ✅ نقاط التخمين · 🔓 كشف تلميح.</div>
 
     <button type="button" class="btn btn-gold mt-8" onclick="closeModal('summary-modal')">إغلاق</button>
   </div>
@@ -340,7 +379,7 @@
       <div id="guess-board" class="guess-board hidden">
         <div class="guess-row"><span>التخمين المجهول:</span><b id="guess-board-word">—</b></div>
         <div class="guess-row"><span>قرار AI:</span><b id="guess-board-ai">—</b></div>
-        <div class="guess-row"><span>قرار كبير الدار:</span><b id="guess-board-sheikh">—</b></div>
+        <div class="guess-row"><span>القرار النهائي:</span><b id="guess-board-sheikh">—</b></div>
       </div>
       <div id="guess-write-box" class="hidden mt-8">
         <input type="text" id="guess-inp" maxlength="40" placeholder="اكتب تخمينك للكلمة السرية هنا...">
@@ -977,10 +1016,10 @@ async function judgeGuess(isCorrect) {
   if (!isHost) {
     try { await db.ref(`rooms/${roomCode}/meta/guessJudgeSignal`).set({ byUid: uid, role: mySecret?.role || "sheikh", isCorrect: verdictBool, isPostLoss: Boolean(gs.isPostLoss), guessText: gs.guessText || "", aiStatus, at: judgedAt }); }
     catch (e) { return toast("تعذر إرسال قرار كبير الدار للمضيف: " + e.message, "err", 4500); }
-    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, needsAiEval: false, stage: "done", sheikhVerdict: verdictBool, verdict: verdictBool ? "correct" : "wrong", judgedAt: null }).catch(() => {});
+    await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, needsAiEval: false, stage: "done", decidedBy: mySecret?.role || "sheikh", sheikhVerdict: verdictBool, verdict: verdictBool ? "correct" : "wrong", judgedAt: null }).catch(() => {});
     return toast("تم إرسال قرارك إلى المضيف لاعتماد النتيجة", "ok");
   }
-  await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, needsAiEval: false, stage: "done", sheikhVerdict: verdictBool, verdict: verdictBool ? "correct" : "wrong", judgedAt: null });
+  await db.ref(`rooms/${roomCode}/meta/guessState`).update({ active: false, needsAiEval: false, stage: "done", decidedBy: mySecret?.role || "sheikh", sheikhVerdict: verdictBool, verdict: verdictBool ? "correct" : "wrong", judgedAt: null });
   await applyGuessJudgmentOnHost({ isCorrect: verdictBool, role: mySecret?.role, isPostLoss: Boolean(gs.isPostLoss), guessText: gs.guessText || "", aiStatus, at: judgedAt });
 }
 
@@ -990,10 +1029,10 @@ async function applyGuessJudgmentOnHost(sig) {
   const isCorrect = Boolean(sig.isCorrect), isPostLoss = Boolean(sig.isPostLoss), guessText = String(sig.guessText || meta?.guessState?.guessText || ""), aiStatus = String(sig.aiStatus || "—");
   const bonus = getGuessBonusByNight(), shouldEndNow = isPostLoss || isCorrect;
   clearGuessInput();
-  await metaUpdate({ postLossMafiaActive: isPostLoss ? false : Boolean(meta.postLossMafiaActive), postLossEndTime: 0, phaseEndTime: shouldEndNow ? 0 : meta.phaseEndTime, speakerEndTime: shouldEndNow ? 0 : meta.speakerEndTime, gameEndTime: shouldEndNow ? 0 : meta.gameEndTime, guessJudgeSignal: null, guessState: meta.guessState ? { ...meta.guessState, active: false, needsAiEval: false, stage: "done", sheikhVerdict: isCorrect, verdict: isCorrect ? "correct" : "wrong", judgedAt: null } : null });
+  await metaUpdate({ postLossMafiaActive: isPostLoss ? false : Boolean(meta.postLossMafiaActive), postLossEndTime: 0, phaseEndTime: shouldEndNow ? 0 : meta.phaseEndTime, speakerEndTime: shouldEndNow ? 0 : meta.speakerEndTime, gameEndTime: shouldEndNow ? 0 : meta.gameEndTime, guessJudgeSignal: null, guessState: meta.guessState ? { ...meta.guessState, decidedBy: sig.by || sig.role || "sheikh", active: false, needsAiEval: false, stage: "done", sheikhVerdict: isCorrect, verdict: isCorrect ? "correct" : "wrong", judgedAt: null } : null });
   const decider = sig.by === "auto" ? "لم يحكم أحد فاحتُسب تلقائياً" : sig.by === "ai" ? "قرار AI النهائي" : sig.role === "youth" ? "قرار الابن البار النهائي" : sig.role === "medic" ? "قرار المسعف النهائي" : sig.role === "citizen" ? "قرار أهل الدار النهائي" : "قرار كبير الدار النهائي";
   await sysMsg(`⚖️ ${decider} على التخمين «${guessText}»: ${isCorrect ? "صحيح ✅" : "خاطئ ❌"} (قرار AI كان: ${aiStatus}).`);
-  if (!isCorrect && !meta.guessState?.mafiaWon) {
+  if (!isCorrect && !isPostLoss) {
     await grantMafiaGuessPointsOnly(-1);
     await sysMsg("🚫 فشل تخمين الدخلاء واستُنفدت فرصة التخمين الوحيدة (-1 لكل دخيل).");
     await metaUpdate({ banner: { id: Date.now(), icon: "🚫", text: "تخمين خاطئ!", sub: "استنفد الدخلاء فرصة التخمين الوحيدة" } });
@@ -1030,7 +1069,7 @@ function renderGuessPanel() {
     document.getElementById("guess-board-sheikh").textContent = gs.sheikhVerdict === true ? "✅ صحيح" : (gs.sheikhVerdict === false ? "❌ خاطئ" : "⏳ بانتظار كبير الدار");
   }
   const desc = document.getElementById("guess-desc");
-  if (!gs.active) desc.textContent = "تم اعتماد قرار كبير الدار النهائي على التخمين.";
+  if (!gs.active) desc.textContent = { auto: "لم يحكم أحد، فاحتُسب التخمين صحيحاً تلقائياً.", ai: "تم اعتماد قرار AI النهائي.", sheikh: "تم اعتماد قرار كبير الدار النهائي.", youth: "تم اعتماد قرار الابن البار النهائي.", medic: "تم اعتماد قرار المسعف النهائي.", citizen: "تم اعتماد قرار أهل الدار النهائي." }[gs.decidedBy] || "انتهى التحكيم على التخمين.";
   else if (gs.stage === "writing") desc.textContent = gs.byUid === uid && gs.mafiaWon ? "🥷 فزتم! أرسل تخمينك الأخير لنقاط إضافية" : gs.byUid === uid && gs.isPostLoss ? "🚨 أنت آخر دخيل خرج: أرسل تخمينك الآن!" : gs.byUid === uid ? "اكتب تخمينك للكلمة السرية الآن قبل انتهاء الوقت!" : "أحد أعضاء الدخلاء يكتب التخمين الآن...";
   else if (gs.stage === "judge_sheikh") desc.textContent = mySecret?.role === "sheikh" ? "يا كبير الدار: راجع قرار AI واعتمد قرارك النهائي." : "بانتظار اعتماد كبير الدار النهائي للتخمين.";
   else desc.textContent = canJudgeGuessNow() ? "انتقل التحكيم إليك — احكم على التخمين الآن!" : `انتقل التحكيم إلى ${JUDGE_NAMES[gs.stage] || ""}.`;
@@ -2149,7 +2188,7 @@ function syncSummary() { const btn = document.getElementById("btn-summary"); if 
 function renderSummaryRows(rows, mode = "match") {
   return rows.map(r => {
     const pts = mode === "match" ? (r.points ?? 0) : (r.totalPoints ?? 0);
-    return `<tr><td>${esc(r.name)}</td><td><b>${pts}</b></td><td>${r.wins ?? 0}</td><td>${r.votedOut ?? 0}</td><td>${r.sniperHits ?? 0}</td><td>${r.medicSaves ?? 0}</td><td dir="ltr">${3 * ((r.youthMafia ?? 0) - (r.youthTown ?? 0))}</td><td dir="ltr">${2 * ((r.votePos ?? 0) - (r.voteNeg ?? 0))}</td><td>${r.sheikhMafia ?? 0}</td><td>${r.guessPts ?? 0}</td><td>${r.hintUnlocks ?? 0}</td></tr>`;
+    return `<tr><td>${esc(r.name)}</td><td><b>${pts}</b></td><td>${r.wins ?? 0}</td><td>${r.sniperHits ?? 0}</td><td>${r.medicSaves ?? 0}</td><td dir="ltr">${3 * ((r.youthMafia ?? 0) - (r.youthTown ?? 0))}</td><td dir="ltr">${2 * ((r.votePos ?? 0) - (r.voteNeg ?? 0))}</td><td>${r.sheikhMafia ?? 0}</td><td>${r.guessPts ?? 0}</td><td>${r.hintUnlocks ?? 0}</td></tr>`;
   }).join("");
 }
 
@@ -2362,7 +2401,7 @@ setInterval(() => {
   const on = Boolean(meta.guessState?.active), panel = document.getElementById("guess-panel");
   if (on) {
     ambience(null); freeAt = Date.now() + 600;
-    if (!alarmSrc && buffers.EmergencyAlarm) alarmSrc = source("EmergencyAlarm", 0.8, true);
+    if (!alarmSrc && buffers.EmergencyAlarm) { alarmSrc = source("EmergencyAlarm", 0.8, true); alarmSrc.stop(actx.currentTime + 2 * buffers.EmergencyAlarm.duration); }
     else if (!buffers.EmergencyAlarm && Date.now() > nextBeep) nextBeep = Date.now() + SFX.alarm() * 1000 + 200;
   } else if (alarmSrc) { alarmSrc.stop(); alarmSrc = null; }
   if (!on && wasGuessing) guessShowUntil = Date.now() + 7000;
