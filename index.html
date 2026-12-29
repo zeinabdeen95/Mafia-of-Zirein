@@ -982,7 +982,7 @@ async function runHostGuessAiEval(gs) {
     if (meta.sealJudgeMode === "auto") await new Promise(r => setTimeout(r, Math.max(0, 5000 - (Date.now() - startedAt))));
     if (!meta.guessState?.active || meta.guessState.stage !== "judge_sheikh") return;
     await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiVerdict: ok, aiFallbackToSheikh: false, deadline: Date.now() + (meta.speakSecs || 55) * 1000 });
-    await sysMsg(`🤖 تقييم AI للتخمين المجهول «${gs.guessText}»: ${ok ? "صحيح ✅" : "خاطئ ❌"} (بانتظار اعتماد كبير الدار).`);
+    await sysMsg(`🤖 تقييم AI للتخمين المجهول «${gs.guessText}»: ${ok ? "صحيح ✅" : "خاطئ ❌"}${meta.sealJudgeMode === "auto" ? "" : " (بانتظار اعتماد كبير الدار)"}.`);
     if (meta.sealJudgeMode === "auto") await applyGuessJudgmentOnHost({ isCorrect: ok, by: "ai", isPostLoss: Boolean(gs.isPostLoss), guessText: gs.guessText, aiStatus: ok ? "صحيح ✅" : "خاطئ ❌", at: Date.now() });
   } catch (_) {
     await db.ref(`rooms/${roomCode}/meta/guessState`).update({ aiVerdict: null, aiFallbackToSheikh: true });
@@ -1066,11 +1066,12 @@ function renderGuessPanel() {
   if (showBoard) {
     document.getElementById("guess-board-word").textContent = `«${gs.guessText}»`;
     document.getElementById("guess-board-ai").textContent = gs.aiFallbackToSheikh ? "⚠️ تعذّر" : (gs.aiVerdict === true ? "✅ صحيح" : (gs.aiVerdict === false ? "❌ خاطئ" : "⏳ جاري التقييم"));
-    document.getElementById("guess-board-sheikh").textContent = gs.sheikhVerdict === true ? "✅ صحيح" : (gs.sheikhVerdict === false ? "❌ خاطئ" : "⏳ بانتظار كبير الدار");
+    document.getElementById("guess-board-sheikh").textContent = gs.sheikhVerdict === true ? "✅ صحيح" : (gs.sheikhVerdict === false ? "❌ خاطئ" : (meta.sealJudgeMode === "auto" && !gs.aiFallbackToSheikh ? "⏳ بانتظار AI" : "⏳ بانتظار كبير الدار"));
   }
   const desc = document.getElementById("guess-desc");
   if (!gs.active) desc.textContent = { auto: "لم يحكم أحد، فاحتُسب التخمين صحيحاً تلقائياً.", ai: "تم اعتماد قرار AI النهائي.", sheikh: "تم اعتماد قرار كبير الدار النهائي.", youth: "تم اعتماد قرار الابن البار النهائي.", medic: "تم اعتماد قرار المسعف النهائي.", citizen: "تم اعتماد قرار أهل الدار النهائي." }[gs.decidedBy] || "انتهى التحكيم على التخمين.";
   else if (gs.stage === "writing") desc.textContent = gs.byUid === uid && gs.mafiaWon ? "🥷 فزتم! أرسل تخمينك الأخير لنقاط إضافية" : gs.byUid === uid && gs.isPostLoss ? "🚨 أنت آخر دخيل خرج: أرسل تخمينك الآن!" : gs.byUid === uid ? "اكتب تخمينك للكلمة السرية الآن قبل انتهاء الوقت!" : "أحد أعضاء الدخلاء يكتب التخمين الآن...";
+  else if (meta.sealJudgeMode === "auto" && !gs.aiFallbackToSheikh) desc.textContent = "🤖 AI يقيّم التخمين، وقراره نهائي.";
   else if (gs.stage === "judge_sheikh") desc.textContent = mySecret?.role === "sheikh" ? "يا كبير الدار: راجع قرار AI واعتمد قرارك النهائي." : "بانتظار اعتماد كبير الدار النهائي للتخمين.";
   else desc.textContent = canJudgeGuessNow() ? "انتقل التحكيم إليك — احكم على التخمين الآن!" : `انتقل التحكيم إلى ${JUDGE_NAMES[gs.stage] || ""}.`;
 }
@@ -1116,7 +1117,7 @@ function onMetaChange() {
 
   document.body.classList.toggle("night-mode", meta.phase === "night");
   document.getElementById("cycle-txt").textContent = `الدورة ${meta.cycle || 1}`;
-  document.getElementById("phase-txt").textContent = PHASE_LABEL[meta.phase] || meta.phase;
+  document.getElementById("phase-txt").textContent = (meta.phase === "sealjudge" && fullAiSeal() ? "تقييم AI" : PHASE_LABEL[meta.phase] || meta.phase);
   document.getElementById("my-role-txt").textContent = isHost ? "👑 المضيف" : (isSheikh ? "✨ كبير الدار" : "🎭 لاعب");
 
   document.getElementById("room-controls").classList.toggle("hidden", !isHost);
@@ -1533,7 +1534,7 @@ async function startSealJudge() {
         await db.ref(`rooms/${roomCode}/seal`).update(sealUpdates);
         await db.ref(`rooms/${roomCode}/sealReasons`).update(reasonsUpdates);
         aiSucceeded = true;
-        await sysMsg("🤖 تم تقييم ردود كلمة الباب آلياً (مع منع التكرار) — بانتظار اعتماد كبير الدار للردود غير المرتبطة.");
+        await sysMsg(meta.sealJudgeMode === "auto" ? "🤖 تم تقييم التلميحات آلياً، وقرار AI نهائي." : "🤖 تم تقييم ردود كلمة الباب آلياً (مع منع التكرار) — بانتظار اعتماد كبير الدار للردود غير المرتبطة.");
       } catch (err) {
         console.warn("Seal AI fallback:", err);
         await sysMsg("⚠️ تعذّر التقييم الآلي لكلمة الباب — انتقل الحكم تلقائياً إلى كبير الدار.");
@@ -1541,7 +1542,7 @@ async function startSealJudge() {
     }
   }
 
-  await metaUpdate({ phase: "sealjudge", phaseEndTime: 0, sealAiFallback: isAiMode ? !aiSucceeded : false, sealEvalSignal: meta.sealJudgeMode === "auto" && aiSucceeded ? { byUid: uid, at: Date.now() } : null, banner: { id: Date.now(), icon: "✨", text: "تقييم كبير الدار", sub: (isAiMode && aiSucceeded) ? "مراجعة الردود غير المرتبطة والاعتماد" : "بانتظار تقييم كبير الدار واعتماده" } });
+  await metaUpdate({ phase: "sealjudge", phaseEndTime: 0, sealAiFallback: isAiMode ? !aiSucceeded : false, sealEvalSignal: meta.sealJudgeMode === "auto" && aiSucceeded ? { byUid: uid, at: Date.now() } : null, banner: meta.sealJudgeMode === "auto" && aiSucceeded ? { id: Date.now(), icon: "🤖", text: "تقييم AI", sub: "قرار AI نهائي" } : { id: Date.now(), icon: "✨", text: "تقييم كبير الدار", sub: (isAiMode && aiSucceeded) ? "مراجعة الردود غير المرتبطة والاعتماد" : "بانتظار تقييم كبير الدار واعتماده" } });
 }
 
 async function judgeSeal(c, ok) {
@@ -1576,7 +1577,8 @@ async function finishSeal() {
     if (!e?.text) { await killCard(c, "لم يرد على كلمة الباب", "voted", true); expelled.push(`#${c} (لم يرد)`); }
     else if (!isOk) { await killCard(c, "لم يرتبط رده بكلمة السر أو مكرر", "voted", true); expelled.push(`#${c} (غير مرتبط/مكرر)`); }
   }
-  await sysMsg(expelled.length ? `✅ اعتمد كبير الدار التقييم — تم إقصاء: ${expelled.join("، ")}.` : "✅ اعتمد كبير الدار التقييم — لم يتم إقصاء أحد.");
+  const by = fullAiSeal() ? "✅ اعتُمد تقييم AI" : "✅ اعتمد كبير الدار التقييم";
+  await sysMsg(expelled.length ? `${by} — تم إقصاء: ${expelled.join("، ")}.` : `${by} — لم يتم إقصاء أحد.`);
   await metaUpdate({ sealEvalSignal: null, sealAiFallback: false });
   if (!(await checkWinner())) await startDiscussion(1, null);
 }
@@ -1675,6 +1677,7 @@ async function unlockHintForMafia(hintIndex) {
   toast(`تم كشف التلميح ${hintIndex} وخصم -${cost} لكل دخيل`, "ok");
 }
 
+const fullAiSeal = () => meta?.sealJudgeMode === "auto" && !meta.sealAiFallback;
 function renderSeal() {
   const board = document.getElementById("seal-board"), writeBox = document.getElementById("seal-write"), list = document.getElementById("seal-list");
   const evalAct = document.getElementById("sheikh-eval-actions"), warnEl = document.getElementById("seal-eval-warn");
@@ -1693,7 +1696,7 @@ function renderSeal() {
   const allWritersSubmitted = queueNums.filter(c => slots[c]?.alive).every(c => Boolean(sealData[c]?.text && String(sealData[c].text).trim()));
   approveBox.classList.toggle("hidden", !(meta.phase === "seal" && sheikhNow && allWritersSubmitted && meta.sealAiRequestedDealId !== meta.dealId));
 
-  const canEval = sheikhNow && meta.phase === "sealjudge";
+  const canEval = sheikhNow && meta.phase === "sealjudge" && !fullAiSeal();
   evalAct.classList.toggle("hidden", !canEval);
   if (canEval && warnEl) {
     const unevaluated = toArr(meta.sealQueue).filter(c => slots[c]?.alive && sealData[c]?.ok !== true && sealData[c]?.ok !== false);
@@ -1727,10 +1730,10 @@ function renderSeal() {
     let btns = "";
     if (canEval && (!isAiMode || !isLinked)) btns = `<div style="margin-top:6px;"><button type="button" class="seal-btn yes ${isLinked ? "active" : ""}" onclick="judgeSeal(${c},true)">✓ يرتبط</button><button type="button" class="seal-btn no ${isUnlinked ? "active" : ""}" onclick="judgeSeal(${c},false)">✗ لا يرتبط</button></div>`;
     const reasonText = (!isMafiaViewer && isAiMode && isUnlinked && sealReasons?.[c]) ? `<div class="seal-reason">السبب: ${esc(sealReasons[c])}</div>` : "";
-    return `<tr><td><b>رد ${hintIdx}:</b>${eyeBadge} ${hintContent}${reasonText}${btns}</td><td style="text-align:center;">${aiCell}</td><td style="text-align:center;">${sheikhCell}</td></tr>`;
+    return `<tr><td><b>رد ${hintIdx}:</b>${eyeBadge} ${hintContent}${reasonText}${btns}</td><td style="text-align:center;">${aiCell}</td>${fullAiSeal() ? "" : `<td style="text-align:center;">${sheikhCell}</td>`}</tr>`;
   }).join("");
 
-  list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">تلميحات أهل الدار</div><table class="seal-table"><thead><tr><th>التلميحات</th><th>حكم AI</th><th>حكم كبير الدار</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+  list.innerHTML = `<div class="font-kufi" style="color:var(--cyan); margin-bottom:6px;">تلميحات أهل الدار</div><table class="seal-table"><thead><tr><th>التلميحات</th><th>حكم AI</th>${fullAiSeal() ? "" : "<th>حكم كبير الدار</th>"}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
 }
 
 async function sendSeal() {
