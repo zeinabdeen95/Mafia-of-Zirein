@@ -140,6 +140,22 @@
     #guess-panel.guess-full { position:fixed; top:50%; left:12px; right:12px; transform:translateY(-50%); max-width:460px; max-height:72vh; margin:0 auto; overflow-y:auto; z-index:8500; background:#1b0808 !important; box-shadow:0 0 0 100vmax rgba(0,0,0,.6) !important; }
   #guess-close { display:none; }
   #guess-panel.guess-full #guess-close { display:inline-flex; }
+    body.in-room .wrap { padding:6px 8px 0; min-height:0; }
+    #view-room:not(.hidden) { display:flex; flex-direction:column; height:calc(100vh - 6px); height:calc(100dvh - 6px); }
+    #view-room .topbar, #view-room .hud-strip, #view-room .phase-strip, #view-room .speaker-banner, #view-room .town-word-strip { margin-bottom:4px; padding:4px 8px; flex-shrink:0; }
+    #view-room .mini-avatar { display:none; }
+    #room-body { flex:1; min-height:0; overflow-y:auto; }
+    .pane { display:none; } .pane.on { display:block; }
+    #pane-chat.on, #pane-chat > .card-box { display:flex; flex-direction:column; height:100%; margin:0; }
+    #pane-chat .chat-log { flex:1; height:auto; min-height:0; }
+    #pane-mafia .chat-log { height:38vh !important; }
+    #pane-table #cards-grid { grid-template-columns:repeat(4,1fr); gap:5px; }
+    #pane-table .p-card { min-height:98px; padding:4px 2px; } #pane-table .p-icon { width:28px; height:28px; font-size:1rem; margin-top:12px; }
+    #room-foot { flex-shrink:0; padding:4px 0 calc(4px + env(safe-area-inset-bottom)); }
+    #room-foot #player-bar { margin-bottom:4px !important; flex-wrap:nowrap !important; } #room-foot #player-bar .btn { padding:7px 4px; font-size:.76rem; }
+    #guess-panel.done:not(.guess-full) { display:none; }
+    #tabs { display:flex; gap:4px; } #tabs button { flex:1; padding:9px 2px; } #tabs button.on { background:var(--gold); color:#120c08; }
+    #tabs button.new::after { content:" ●"; color:#f87171; }
   </style>
 </head>
 <body>
@@ -181,6 +197,13 @@
   </div>
 </div>
 
+<div id="disc-modal" class="modal" onclick="if(event.target===this) closeModal('disc-modal')">
+  <div class="card-box" style="width:100%; max-width:420px; margin:0; max-height:80vh; overflow-y:auto; border:2px solid var(--gold);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><h3 class="font-kufi" style="color:var(--gold-light);">🗣️ نقاشات الجيم</h3><button type="button" class="btn btn-outline btn-sm" onclick="closeModal('disc-modal')">✕</button></div>
+    <div id="disc-list"></div>
+  </div>
+</div>
+
 <div id="rules-modal" class="modal">
   <div class="card-box rules-body" style="width:100%; max-width:440px; border:2px solid var(--gold); margin:0; max-height:90vh; overflow-y:auto;">
     <p>🏠 في بيتنا دخيل | Someone Inside
@@ -193,7 +216,7 @@
 ✨ كبير الدار: بيقيّم كلمة الباب، بيستعلم عن لاعب كل ليلة، وإذا سمح له المضيف بيقيّم كلمة الباب والتخمين.
 🌱 الابن البار: إذا طلع بالتصويت أو القنص بياخد لاعب معه.
 ☾ المسعف: بيحمي لاعب كل ليلة (حتى نفسه)
-🏠 فرد من أهل الدار: بيلمّح وبيستنتج وبيصوّت
+🏠 فرد من أهل الدار: ما بيلمّح، بيستنتج وبيناقش وبيصوّت
 
 🥷 الدخلاء (ما بيعرفوا الكلمة، ولهم دردشة سرية)
 🎯 القناص: بيقنص لاعب كل ليلة وبيكشف التلميحات
@@ -202,7 +225,7 @@
 • إذا طلع القناص بتنتقل قدرته لكاتم الصوت (وبيخسر الكتم)، وبعده للعادي
 
 🔄 جولات الجيم
-1. ✋ كلمة الباب: كل واحد من أهل الدار بيكتب تلميح. اللي ما بيكتب، أو تلميحه مكرر أو ما إله علاقة، بيطلع
+1. ✋ كلمة الباب: كبير الدار والمسعف والابن البار بس بيكتبوا تلميح. اللي ما بيكتب، أو تلميحه مكرر أو ما إله علاقة، بيطلع
 2. 💬 نقاش بالدور
 3. 🗳️ تصويت، وإذا تعادلوا 🪓 مقصلة
 4. 🌙 الليل
@@ -517,7 +540,7 @@ const ROLES = {
   sheikh:         { title: "كبير الدار", icon: "✨", help: "تشارك بردّك في كلمة الباب، وتعتمد الانتقال للتقييم، وتقيّم الردود، وتستفهم ليلاً." },
   medic:          { title: "المسعف", icon: "☾", help: "تحمي لاعباً كل ليلة من الاغتيال." },
   youth:          { title: "الابن البار", icon: "🌱", help: "إذا خرجت تختار لاعباً يخرج معك، وينتقل إليك تحكيم التخمين إن انتهت مهلة كبير الدار وكان حياً." },
-  citizen:        { title: "فرد من أهل الدار", icon: "🏠", help: "تعرف الكلمة؛ اكتب ردّك في كلمة الباب." }
+  citizen:        { title: "فرد من أهل الدار", icon: "🏠", help: "تعرف الكلمة ولا تكتب تلميحاً؛ استنتج من التلميحات وناقش وصوّت." }
 };
 
 const EVENT_ICONS = {
@@ -528,7 +551,7 @@ const EVENT_ICONS = {
 
 const ORDINALS = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"];
 const ordinalAr = n => ORDINALS[n - 1] || `رقم ${n}`;
-const SEAL_WRITER_ROLES = ["sheikh", "medic", "youth", "citizen"];
+const SEAL_WRITER_ROLES = ["sheikh", "medic", "youth"];
 
 const PHASE_LABEL = {
   lobby: "بانتظار اختيار الكروت وبدء القرعة", seal: "كلمة الباب", sealjudge: "تقييم ردود أهل الدار (كبير الدار)",
@@ -2042,7 +2065,7 @@ async function sendMsgText(text, isDraftEnd) {
     }
     return;
   }
-  if (meta.phase === "discussion" && meta.activeSpeakerUid === uid && Date.now() < (meta.speakerEndTime || 0)) await db.ref(`rooms/${roomCode}/chat`).push({ sender: myName, card: `#${myCard}`, text, sys: false });
+  if (meta.phase === "discussion" && meta.activeSpeakerUid === uid && Date.now() < (meta.speakerEndTime || 0)) await db.ref(`rooms/${roomCode}/chat`).push({ sender: myName, card: `#${myCard}`, text, sys: false, disc: meta.cycle || 1, deal: meta.dealId });
 }
 const sysMsg = text => db.ref(`rooms/${roomCode}/chat`).push({ text, sys: true });
 function addChat(m) { if (!m) return; const log = document.getElementById("chat-log"), d = document.createElement("div"); d.className = `msg ${m.sep ? "sep" : m.sys ? "sys" : ""}`; d.innerHTML = m.sys ? esc(m.text) : `<div class="msg-meta">${esc(m.sender)} (${esc(m.card)})</div><div>${esc(m.text)}</div>`; log.appendChild(d); log.scrollTop = log.scrollHeight; }
@@ -2426,6 +2449,77 @@ setInterval(() => {
   const left = end - Date.now(), draft = inp.value.trim();
   if (end && !on && draft && left > 0 && left < 900) { inp.value = ""; sendMsgText(draft, true); }
 }, 200);
+
+// ===== واجهة بتبويبات + أرشيف النقاش =====
+const $id = i => document.getElementById(i);
+const discMsgs = [];
+const prevAddChat = addChat;
+addChat = function (m) {
+  prevAddChat(m);
+  if (m?.disc) discMsgs.push(m);
+  if (!m?.sys && !$id("pane-chat").classList.contains("on")) $id("tab-chat").classList.add("new");
+};
+function showDisc() {
+  const list = discMsgs.filter(m => m.deal === meta?.dealId);
+  let last = null;
+  $id("disc-list").innerHTML = list.map(m => {
+    const head = m.disc !== last ? `<div class="msg sep">الدورة ${(last = m.disc)}</div>` : "";
+    return `${head}<div class="msg"><div class="msg-meta">${esc(m.sender)} (${esc(m.card)})</div>${esc(m.text)}</div>`;
+  }).join("") || "لا يوجد نقاش بعد في هذا الجيم.";
+  showModal("disc-modal");
+}
+
+const roomView = $id("view-room");
+const body_ = document.createElement("div"); body_.id = "room-body";
+const foot = document.createElement("div"); foot.id = "room-foot";
+const panes = {
+  table: ["seal-board", "interrogation-panel", "night-status", "cards-grid"],
+  chat: [$id("chat-log").closest(".card-box")],
+  mafia: ["mafia-chat-box"],
+  host: ["host-info", "room-controls"]
+};
+for (const [name, items] of Object.entries(panes)) {
+  const p = document.createElement("div"); p.id = `pane-${name}`; p.className = "pane";
+  items.forEach(x => p.appendChild(typeof x === "string" ? $id(x) : x));
+  body_.appendChild(p);
+}
+body_.prepend($id("guess-panel")); // خارج التبويبات حتى تظهر شاشة التخمين دائماً
+const tabs = document.createElement("div"); tabs.id = "tabs";
+tabs.innerHTML = [["table", "🃏 الطاولة"], ["chat", "💬 المحادثة"], ["mafia", "🥷 الدخلاء"], ["host", "👑 المضيف"]]
+  .map(([k, t]) => `<button type="button" id="tab-${k}" class="btn btn-outline btn-sm">${t}</button>`).join("");
+foot.append($id("player-bar"), tabs);
+roomView.append(body_, foot);
+const discBtn = document.createElement("button");
+discBtn.type = "button"; discBtn.className = "btn btn-outline btn-sm"; discBtn.style.flex = "1";
+discBtn.textContent = "🗣️ النقاش"; discBtn.onclick = showDisc;
+$id("player-bar").appendChild(discBtn);
+muteBtn.style.cssText = "padding:5px 8px;";
+$id("room-code-txt").parentElement.prepend(muteBtn);
+
+function openTab(k) {
+  for (const n of Object.keys(panes)) { $id(`pane-${n}`).classList.toggle("on", n === k); $id(`tab-${n}`).classList.toggle("on", n === k); }
+  $id(`tab-${k}`).classList.remove("new");
+  if (k === "chat") $id("chat-log").scrollTop = $id("chat-log").scrollHeight;
+  if (k === "mafia") $id("mafia-chat-log").scrollTop = $id("mafia-chat-log").scrollHeight;
+}
+tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (b) openTab(b.id.slice(4)); });
+openTab("table");
+let tabPhase = null, couldType = false;
+setInterval(() => {
+  const inRoom = !roomView.classList.contains("hidden");
+  document.body.classList.toggle("in-room", inRoom);
+  if (!inRoom || !meta) return;
+  $id("guess-panel").classList.toggle("done", !meta.guessState?.active);
+  const mafiaOff = $id("mafia-chat-box").classList.contains("hidden");
+  $id("tab-mafia").classList.toggle("hidden", mafiaOff);
+  $id("tab-host").classList.toggle("hidden", !isHost);
+  if (mafiaOff && $id("pane-mafia").classList.contains("on")) openTab("table");
+  if (meta.phase !== tabPhase) { tabPhase = meta.phase; if (["seal", "sealjudge", "voting", "guillotine", "night", "interrogation"].includes(tabPhase)) openTab("table"); }
+  // عند دورك بالكتابة تفتح المحادثة
+  const canType = !$id("chat-inp").disabled && meta.phase !== "lobby" && !meta.gameEnded;
+  if (canType && !couldType) openTab("chat");
+  couldType = canType;
+}, 300);
 </script>
 </body>
 </html>
