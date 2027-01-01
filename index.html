@@ -150,7 +150,7 @@
     #pane-chat .chat-log { flex:1; height:auto; min-height:0; }
     #pane-mafia .chat-log { height:38vh !important; }
     #pane-table #cards-grid { grid-template-columns:repeat(4,1fr); gap:5px; }
-    #pane-table .p-card { min-height:98px; padding:4px 2px; } #pane-table .p-icon { width:28px; height:28px; font-size:1rem; margin-top:12px; }
+    #pane-table .p-card { min-height:108px; padding:4px 2px 20px; min-width:0; } #pane-table .p-name { font-size:.72rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #pane-table .p-icon { width:28px; height:28px; font-size:1rem; margin-top:12px; }
     #room-foot { flex-shrink:0; padding:4px 0 calc(4px + env(safe-area-inset-bottom)); }
     #room-foot #player-bar { margin-bottom:4px !important; flex-wrap:nowrap !important; } #room-foot #player-bar .btn { padding:7px 4px; font-size:.76rem; }
     #guess-panel.done:not(.guess-full) { display:none; }
@@ -457,7 +457,7 @@
         <button type="button" id="btn-remove-seat" class="btn btn-red btn-sm" onclick="openRemoveSeatModal()">➖ تقليل مقعد</button>
       </div>
       <div class="grid-2 mt-8">
-        <button type="button" id="btn-end-keep-scores" class="btn btn-outline btn-sm" onclick="abortGameKeepScores()">🏁 إنهاء الجيم وحفظ النقاط</button>
+        <button type="button" id="btn-end-keep-scores" class="btn btn-outline btn-sm" onclick="abortGameKeepScores()">🏁 إنهاء بدون احتساب</button>
         <button type="button" id="btn-reset-scores" class="btn btn-red btn-sm" onclick="resetAllScoresAndEndGame()">🧹 تصفير النقاط وإنهاء الجيم</button>
       </div>
     </div>
@@ -1215,9 +1215,30 @@ async function removeSeatByNumber(targetSeat) {
 }
 
 async function abortGameKeepScores() {
-  if (!isHost || !meta) return; busy = false;
-  await metaUpdate({ phase: "game_over", gameEnded: true, winnerTeam: null, activeSpeakerUid: null, speakerEndTime: 0, phaseEndTime: 0, interrogation: null, postLossMafiaActive: false, postLossEndTime: 0, guessState: meta.guessState ? { ...meta.guessState, active: false } : null, revengeNext: null, banner: { id: Date.now(), icon: "🏁", text: "تم إنهاء الجيم", sub: "تم حفظ جميع نقاط اللاعبين" } });
-  await sysMsg("🏁 تم إنهاء الجيم مبكراً مع الحفاظ على جميع نقاط اللاعبين السابقة.");
+  if (!isHost || !meta || meta.gameEnded || meta.phase === "lobby") return; busy = false;
+  // إلغاء نقاط هذا الجيم فقط والرجوع لما قبله
+  const base = meta.baseline, hasBase = Boolean(base && base.dealId === meta.dealId);
+  if (hasBase) {
+    await db.ref(`rooms/${roomCode}/scores`).set(base.scores || null);
+    await db.ref(`rooms/${roomCode}/stats`).set(base.stats || null);
+    await db.ref(`rooms/${roomCode}/meta/roomRounds`).transaction(v => Math.max(0, (v || 0) - 1));
+  }
+  const deck = origDeck || publicDeck || {};
+  const seal = (await db.ref(`rooms/${roomCode}/seal`).once("value").catch(() => null))?.val() || {};
+  const players = Object.entries(slots).filter(([, s]) => s?.uid);
+  for (const [, s] of players) await db.ref(`rooms/${roomCode}/playerEvents/${s.uid}`).remove().catch(() => {});
+  matchTracker = {}; matchScores = {};
+  const roles = players.map(([k, s]) => {
+    const role = deck[k] || "citizen";
+    return { card: Number(k), uid: s.uid, name: s.name, role, roleTitle: ROLES[role]?.title || role, icon: ROLES[role]?.icon || "🎭", hint: !isMafiaRole(role) && seal[k]?.text ? String(seal[k].text) : "-" };
+  });
+  const rows = players.map(([, s]) => ({ name: s.name, points: 0 }));
+  const sc = (hasBase ? base.scores : scores) || {}, st = (hasBase ? base.stats : stats) || {};
+  const totals = Object.keys({ ...st, ...sc }).map(u => ({ ...(st[u] || {}), name: st[u]?.name || sc[u]?.name || "لاعب", totalPoints: sc[u]?.points ?? st[u]?.totalPoints ?? 0 })).sort((x, y) => y.totalPoints - x.totalPoints);
+  await metaUpdate({ phase: "game_over", gameEnded: true, winnerTeam: null, activeSpeakerUid: null, speakerEndTime: 0, phaseEndTime: 0, gameEndTime: 0, interrogation: null, postLossMafiaActive: false, postLossEndTime: 0, guessState: null, revengeNext: null,
+    summary: { id: Date.now(), roundNum: meta.currentRoundNum || 1, result: "🏁 أنهى المضيف الجيم — بدون احتساب نقاط", word: judgeWord?.word || "—", roles, rows, totals },
+    banner: { id: Date.now(), icon: "🏁", text: "تم إنهاء الجيم", sub: "لم تُحتسب نقاطه، ونقاط الجيمات السابقة محفوظة" } });
+  await sysMsg("🏁 أنهى المضيف الجيم: لم تُحتسب نقاطه، ونقاط الجيمات السابقة محفوظة.");
   await sepMsg("💬 نقاش حر");
 }
 
