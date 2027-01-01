@@ -1044,7 +1044,7 @@ async function applyGuessJudgmentOnHost(sig) {
     return;
   }
   if (isCorrect) await endGame("mafia", "🎯", "فاز الدخلاء بالتخمين!", `🎯 تخمين الدخلاء صحيح! فاز الدخلاء (+5) مع نقاط التخمين (+${bonus}).`, bonus, { lockedWinner: "mafia", forceFinalize: true });
-  else { await sysMsg("❌ اعتمد كبير الدار التخمين كخاطئ — ضاعت فرصة التخمين، واستُكملت اللعبة."); await resumeTimersAfterGuess(meta.guessState); }
+  else { await sysMsg(`❌ التخمين خاطئ (${decider}) — ضاعت فرصة التخمين، واستُكملت اللعبة.`); await resumeTimersAfterGuess(meta.guessState); }
 }
 
 async function resumeTimersAfterGuess(gs) {
